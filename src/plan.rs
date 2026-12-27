@@ -359,18 +359,22 @@ impl Installed {
         self.is_in_russian(id) && catalog.russian
     }
 
+    /// What the mod in Russian isn't updated to, being only in English.
+    fn newer_in_english<'a>(&self, m: &'a Mod, catalog: &Catalog) -> Option<&'a Release> {
+        let there = self.version(&m.id).filter(|_| self.waits(&m.id, catalog))?;
+        let is_newer = |r: &&Release| compare(&r.version, there) == Some(Ordering::Greater);
+        // One in Russian is on offer as any other.
+        let offered = self.pick(m, "", catalog).filter(is_newer);
+        let is_offered = offered.is_some_and(|r| r.russian.is_some());
+        m.english().filter(is_newer).filter(|_| !is_offered)
+    }
+
     pub fn held(&self, catalog: &Catalog) -> Vec<Held> {
         let mut found: Vec<Held> = vec![];
-        for m in catalog.mods.iter().filter(|m| self.waits(&m.id, catalog)) {
-            let there = self.version(&m.id).unwrap();
-            let is_newer = |r: &&Release| compare(&r.version, there) == Some(Ordering::Greater);
-            let Some(new) = m.english().filter(is_newer) else { continue };
-            // One in Russian is on offer as any other.
-            let offered = self.pick(m, "", catalog).filter(is_newer);
-            if offered.is_some_and(|r| r.russian.is_some()) {
-                continue;
-            }
-            let newer = (m.id.clone(), there.to_string(), new.version.clone());
+        for m in &catalog.mods {
+            let Some(new) = self.newer_in_english(m, catalog) else { continue };
+            let there = self.version(&m.id).unwrap().to_string();
+            let newer = (m.id.clone(), there, new.version.clone());
             match found.iter_mut().find(|h| h.ids.contains(&m.id)) {
                 Some(held) => held.newer.push(newer),
                 None => found.push(Held { ids: self.bound(&m.id, catalog), newer: vec![newer] }),
@@ -441,8 +445,12 @@ impl Installed {
 
     pub fn state(&self, m: &Mod, catalog: &Catalog) -> State<'_> {
         let Some(version) = self.version(&m.id) else { return State::Absent };
-        let put = Plan::install(&[&m.id], self, catalog).put;
+        let mut put = Plan::install(&[&m.id], self, catalog).put;
         let is_its = |id: &str| id == m.id || catalog.parts(m).any(|p| p.id == id);
+        // New parts are for the new version, they wait along with it.
+        if self.newer_in_english(m, catalog).is_some() {
+            put.retain(|p| p.from.is_none() || !is_its(&catalog.mods[p.index].id));
+        }
         match put.iter().any(|p| p.from.is_some() && is_its(&catalog.mods[p.index].id)) {
             true => State::Outdated(version),
             false if put.is_empty() => State::Installed(version),
@@ -1039,6 +1047,31 @@ mod tests {
         };
         assert_eq!(Installed::new(&[zip("1"), zip("2")], &c).outdated(&c), Vec::<&str>::new());
         assert_eq!(Installed::new(&[zip("1")], &c).outdated(&c), ["a"]);
+    }
+
+    #[test]
+    fn parts_wait_along_with_the_mod() {
+        let entries = [
+            entry("big", "2", "overhaul", "art_part>=1.1", ""),
+            entry("art_part", "1.1", "overhaul", "", ""),
+        ];
+        let mut c = catalog(&entries, &[("art_part", "1.0")]);
+        let old = entry("big", "1", "overhaul", "art_part>=1.0", "");
+        let old = catalog(&[old], &[]).mods.remove(0).release;
+        let russian = Some(Russian { by: vec![], machine: false });
+        c.mods[0].others.push(Release { russian, ..old });
+        c.speak(true);
+        let name = "big-russian.zip".to_string();
+        let registered = Registered { id: "big".into(), version: "1".into(), name: String::new() };
+        let big = Zip { sha: name.clone(), name, mods: vec![registered] };
+        let art = Zip {
+            name: "art_part.zip".into(),
+            sha: sha(&body("art_part", "1.0")),
+            mods: vec![],
+        };
+        let there = Installed::new(&[big, art], &c);
+        assert_eq!(format!("{:?}", there.state(&c.mods[0], &c)), "Installed(\"1\")");
+        assert_eq!(there.held(&c).len(), 1);
     }
 
     #[test]
