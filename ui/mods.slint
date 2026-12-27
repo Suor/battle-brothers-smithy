@@ -1,6 +1,6 @@
 import { Act, Owned } from "types.slint";
 import { Gap, Sizes, Skin, Tr } from "theme.slint";
-import { Button, Field, Link, Scroll } from "widgets.slint";
+import { Button, Field, Link, Scroll, Tiled } from "widgets.slint";
 import { ActView, ArtView, Jobs } from "mod.slint";
 
 component OwnedView inherits Rectangle {
@@ -194,7 +194,7 @@ export component ModsView inherits Rectangle {
             left => { root.left(); }
         }
     }
-    Image {
+    Tiled {
         x: Gap.edge;
         y: Gap.head;
         width: root.width - 2 * Gap.edge;

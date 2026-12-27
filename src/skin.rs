@@ -242,16 +242,31 @@ fn trimmed(i: RgbaImage) -> RgbaImage {
     imageops::crop_imm(&i, left, top, right + 1 - left, bottom + 1 - top).to_image()
 }
 
-/// `edges` from the top, the right, the bottom and the left keep their size too.
-fn cut_by(name: &str, [top, right, bottom, left]: [u16; 4]) -> Image {
+/// `edge` by each side keeps its size when the art is stretched.
+fn cut(name: &str, edge: u16) -> Image {
     let mut i = shown(trimmed(art(name)));
-    i.set_nine_slice_edges(top, right, bottom, left);
+    i.set_nine_slice_edges(edge, edge, edge, edge);
     i
 }
 
-/// `edge` by each side keeps its size when the art is stretched.
-fn cut(name: &str, edge: u16) -> Image {
-    cut_by(name, [edge; 4])
+/// The art of a frame of any size, for `Tiled`: the middle goes with its mirror, so it repeats with
+/// no seams. `edges` are from the top, the right, the bottom and the left.
+fn framed(name: &str, edges: [u16; 4]) -> Image {
+    let i = trimmed(art(name));
+    let [top, right, bottom, left] = edges.map(u32::from);
+    let (across, down) = (i.width() - left - right, i.height() - top - bottom);
+    let from = |at: u32, edge: u32, len: u32| match at.checked_sub(edge) {
+        None => at,
+        Some(inside) if inside < len * 2 => edge + mirrored(inside, len),
+        _ => at - len,
+    };
+    let twice = RgbaImage::from_fn(i.width() + across, i.height() + down, |x, y| {
+        *i.get_pixel(from(x, left, across), from(y, top, down))
+    });
+    let mut twice = shown(twice);
+    let [top, right, bottom, left] = edges;
+    twice.set_nine_slice_edges(top, right, bottom, left);
+    twice
 }
 
 /// Of a kind, as they are and under the mouse.
@@ -269,11 +284,11 @@ fn known(all: &[(&'static str, &str, &str)], id: &str) -> &'static str {
 
 pub fn wear(ui: &Launcher, id: &str) {
     let (skin, id) = (ui.global::<Skin>(), known(&LOOKS, id));
-    skin.set_panel(cut(&format!("panel_{id}"), 40));
-    skin.set_row(cut(&format!("row_{id}"), 16));
-    skin.set_row_hovered(cut(&format!("row_{id}_hovered"), 16));
+    skin.set_panel(framed(&format!("panel_{id}"), [40; 4]));
+    skin.set_row(framed(&format!("row_{id}"), [40; 4]));
+    skin.set_row_hovered(framed(&format!("row_{id}_hovered"), [40; 4]));
     // The blood runs down the right.
-    skin.set_alarm(cut_by(&format!("alarm_{id}"), [42, 54, 16, 20]));
+    skin.set_alarm(framed(&format!("alarm_{id}"), [42, 54, 40, 40]));
     skin.set_id(id.into());
 }
 

@@ -2,7 +2,7 @@
 import random
 import sys
 from pathlib import Path
-from PIL import Image, ImageChops, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps, ImageStat
 
 SIZE = (1600, 1000)
 # The screen, how much of its light stays, and the tint of the panel.
@@ -78,14 +78,47 @@ def widened(frame, size):
     return wide
 
 
+def taller(frame, height, top, low):
+    """Only what is between the top and the low part is stretched."""
+    w, h = frame.size
+    tall = Image.new(frame.mode, (w, height))
+    tall.paste(frame.crop((0, 0, w, top)), (0, 0))
+    tall.paste(frame.crop((0, top, w, h - low)).resize((w, height - top - low)), (0, top))
+    tall.paste(frame.crop((0, h - low, w, h)), (0, height - low))
+    return tall
+
+
+def grown(ui, row):
+    """The row with the texture of a large panel, else it has too little for a tall card."""
+    edge = 40
+    panel = Image.open(ui / "skin/dialog_panel_02.png").convert("L")
+    half = panel.crop((edge, edge, panel.width - edge, panel.height - edge))
+    texture = Image.new("L", (half.width * 2, half.height))
+    texture.paste(half, (0, 0))
+    texture.paste(ImageOps.mirror(half), (half.width, 0))
+    # Without its slow shades, those are seen when it repeats.
+    shades = texture.filter(ImageFilter.GaussianBlur(24))
+    texture = ImageChops.subtract(texture, shades, 0.5, 128).crop((0, 0, row.width, half.height))
+    was = ImageStat.Stat(texture)
+    need = ImageStat.Stat(row.crop((edge, edge, row.width - edge, row.height - edge)))
+    scale = need.stddev[0] / was.stddev[0]
+    texture = texture.point(lambda v: int((v - was.mean[0]) * scale + need.mean[0]))
+    mask = Image.new("L", texture.size)
+    for i in range(16, edge):
+        mask.paste(255 * (i - 15) // (edge - 16), (i, i, mask.width - i, mask.height - i))
+    whole = taller(row, texture.height, edge, edge)
+    whole.paste(texture, (0, 0), mask)
+    return whole
+
+
 def rows(ui, out):
     """Rows of lists, the same under the mouse, and those that warn, with blood on the frame."""
     plain = Image.open(ui / "skin/list_item_03.png").convert("L")
     bloody = Image.open(ui / "skin/result_panel_03.png").convert("RGB")
     red, green, _ = bloody.split()
     blood = ImageChops.subtract(red, green).point(lambda v: min(255, v * 4 if v > 24 else 0))
-    bloody, blood = widened(bloody, plain.size), widened(blood, plain.size)
-    grey = ImageOps.autocontrast(plain, 1)
+    grey = grown(ui, ImageOps.autocontrast(plain, 1))
+    bloody, blood = (taller(widened(i, plain.size), grey.height, 80, 20) for i in (bloody, blood))
     for name, (dark, light) in ROWS.items():
         row = ImageOps.colorize(grey, dark, light)
         row.save(out / f"row_{name}.jpg", quality=92)

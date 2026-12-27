@@ -13,11 +13,19 @@ export component Picture inherits Image {
 }
 
 // The game's frame around a row or a card.
+// The art of a frame, its middle is repeated and not stretched.
+export component Tiled inherits Image {
+    horizontal-tiling: repeat;
+    vertical-tiling: repeat;
+    horizontal-alignment: left;
+    vertical-alignment: top;
+}
+
 export component Framed inherits Rectangle {
     in property <bool> alarm;
     in property <bool> lit;
     background: Skin.card;
-    Image {
+    Tiled {
         width: 100%;
         height: 100%;
         // Else the art's own size would set that of the frame.
@@ -449,7 +457,7 @@ export component Dialog inherits Rectangle {
             width: min(760px, root.width - 2 * Gap.edge);
             height: min(root.content + 60px + Gap.edge, root.height - 2 * Gap.edge);
             background: Skin.sheeted ? transparent : Skin.card;
-            Image {
+            Tiled {
                 width: 100%;
                 height: 100%;
                 source: Skin.panel;
