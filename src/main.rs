@@ -931,7 +931,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     #[cfg(target_os = "linux")]
     if options.home.is_none() {
-        desktop::tell();
+        desktop::name_windows();
     }
 
     skin::load_fonts();
@@ -943,6 +943,11 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.global::<Skin>().set_choice(settings.choice.as_str().into());
     ui.global::<Skin>().set_layout(settings.layout.as_str().into());
     ui.global::<Tr>().set_ru(settings.ru);
+    #[cfg(target_os = "linux")]
+    if options.home.is_none() {
+        let words = ui.global::<Tr>();
+        desktop::tell(&words.get_name_en(), &words.get_name_ru());
+    }
     ui.global::<Tr>().on_halves(|text, marks| {
         view::halves(&text, &marks).unwrap_or_default().into()
     });

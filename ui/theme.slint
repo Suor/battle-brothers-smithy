@@ -365,6 +365,10 @@ export global Pics {
 
 export global Tr {
     in property <bool> ru: true;
+    // Of the program.
+    out property <string> name-ru: "Походная кузница";
+    out property <string> name-en: "Camp Smithy";
+    out property <string> name: root.s(root.name-ru, root.name-en);
     public pure function s(r: string, e: string) -> string {
         return root.ru ? r : e;
     }
