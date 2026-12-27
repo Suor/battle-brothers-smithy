@@ -128,7 +128,7 @@ component SummaryView inherits VerticalLayout {
         font-size: Sizes.text;
         color: Skin.text;
         horizontal-alignment: root.align;
-        overflow: elide;
+        wrap: word-wrap;
     }
 }
 
@@ -170,7 +170,7 @@ export component HomeView inherits Rectangle {
             padding-left: Gap.edge;
             padding-right: Gap.edge;
             spacing: Gap.edge;
-            VerticalLayout {
+            if root.width >= 760px: VerticalLayout {
                 alignment: center;
                 Logo { height: 116px; }
             }
