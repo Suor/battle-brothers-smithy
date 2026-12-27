@@ -66,7 +66,7 @@ thread_local! {
 }
 
 /// Where bugs of the launcher are told of.
-const ISSUES: &str = "https://github.com/Suor/battle-brothers-launcher/issues";
+const ISSUES: &str = "https://github.com/Suor/battle-brothers-smithy/issues";
 /// The address of the catalog, given to cargo in the environment.
 const OURS: &str = match option_env!("BBM_CATALOG") {
     Some(address) => address,
