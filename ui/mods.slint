@@ -167,7 +167,8 @@ export component ModsView inherits Rectangle {
     HorizontalLayout {
         x: Gap.edge;
         y: Gap.edge;
-        width: root.width - 2 * Gap.edge;
+        // To where the buttons in the rows end.
+        width: scroll.x + scroll.inner - Gap.small - self.x;
         height: 44px;
         spacing: Gap.mid;
         // What the field at its widest leaves.

@@ -40,6 +40,24 @@ export component Logo inherits Image {
     image-fit: fill;
 }
 
+// In pieces: a picture as tall as a long page isn't drawn, and only those seen are made.
+export component Sheet inherits Rectangle {
+    property <int> wide: round(self.width / 1phx);
+    property <int> tall: round(self.height / 1phx);
+    property <int> piece: 1024;
+    for i in ceil(root.tall / root.piece): Image {
+        property <int> from: i * root.piece;
+        // Over the next one by a row, else rounding leaves a gap.
+        property <int> rows: min(root.piece + 1, root.tall - self.from);
+        x: 0;
+        y: self.from * 1phx;
+        width: root.wide * 1phx;
+        height: self.rows * 1phx;
+        source: Pics.sheet(root.wide, root.tall, self.from, self.rows);
+        image-fit: fill;
+    }
+}
+
 // A tick or a cross; fonts of Windows 7 have no tick.
 export component SignView inherits Rectangle {
     in property <bool> good;
@@ -104,7 +122,9 @@ export component Button inherits Pressable {
     in property <bool> large;
     in property <bool> huge;
     font-size: root.huge ? Sizes.heading : root.large ? Sizes.title : Sizes.text;
-    width: root.label-width + (root.huge ? 88px : root.large ? 64px : 32px);
+    // Most of the large ones are of one width, so they make a column.
+    width: root.huge ? root.label-width + 88px
+        : root.large ? max(208px, root.label-width + 64px) : root.label-width + 32px;
     height: root.huge ? 62px : root.large ? 44px : 32px;
 }
 

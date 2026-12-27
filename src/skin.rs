@@ -2,7 +2,7 @@
 use crate::{Launcher, Look, Skin};
 use image::{DynamicImage, RgbaImage, imageops, imageops::FilterType};
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, fontique_012};
-use std::{cell::RefCell, collections::HashMap, sync::Arc};
+use std::{cell::RefCell, collections::HashMap, ops::Range, sync::Arc};
 
 macro_rules! files {
     ($($name:literal)*) => { [$(($name, include_bytes!(concat!("../skin/", $name)))),*] };
@@ -162,12 +162,13 @@ fn torn(paper: Rgba8Pixel, x: f32, y: f32, edge: f32) -> Rgba8Pixel {
     Rgba8Pixel::new(lit(r), lit(g), lit(b), (alpha * 255.0) as u8)
 }
 
-fn sheet_of(paper: &SharedPixelBuffer<Rgba8Pixel>, w: u32, h: u32) -> Image {
+/// The rows of a sheet `w` by `h`.
+fn sheet_of(paper: &SharedPixelBuffer<Rgba8Pixel>, w: u32, h: u32, rows: Range<u32>) -> Image {
     let (pw, ph) = (paper.width(), paper.height());
-    let mut made = SharedPixelBuffer::new(w, h);
+    let mut made = SharedPixelBuffer::new(w, rows.len() as u32);
     let columns: Vec<_> = (0..w).map(|x| mirrored(x, pw) as usize).collect();
     let band = MARGIN + TORN * 1.6;
-    for (y, row) in (0..h).zip(made.make_mut_slice().chunks_exact_mut(w as usize)) {
+    for (y, row) in rows.zip(made.make_mut_slice().chunks_exact_mut(w as usize)) {
         let from = &paper.as_slice()[(mirrored(y, ph) * pw) as usize..][..pw as usize];
         for (to, x) in row.iter_mut().zip(&columns) {
             *to = from[*x];
@@ -185,25 +186,26 @@ fn sheet_of(paper: &SharedPixelBuffer<Rgba8Pixel>, w: u32, h: u32) -> Image {
     Image::from_rgba8(made)
 }
 
-/// The parchment things lie on over the boards, in as many pixels as asked for.
-pub fn sheet() -> impl Fn(f32, f32) -> Image + 'static {
+/// The parchment things lie on over the boards, in as many pixels as asked for: `tall` of its rows.
+pub fn sheet() -> impl Fn(f32, f32, f32, f32) -> Image + 'static {
     let paper = std::cell::LazyCell::new(|| {
         let art = art("parchment");
         let (w, h) = (art.width() * 2, art.height() * 2);
         let large = imageops::resize(&art, w, h, FilterType::CatmullRom);
         SharedPixelBuffer::clone_from_slice(large.as_raw(), w, h)
     });
-    // That of the sections and that of a mod's page
-    let made = RefCell::new(std::collections::VecDeque::<(u32, u32, Image)>::new());
-    move |w, h| {
-        let (w, h) = ((w as u32).max(1), (h as u32).max(1));
+    let made = RefCell::new(std::collections::VecDeque::new());
+    move |w, h, from, tall| {
+        let key = [w, h, from, tall].map(|n| n as u32);
         let mut made = made.borrow_mut();
-        if let Some((.., sheet)) = made.iter().find(|m| (m.0, m.1) == (w, h)) {
-            return sheet.clone();
+        if let Some((_, sheet)) = made.iter().find(|(k, _)| *k == key) {
+            return Image::clone(sheet);
         }
-        let sheet = sheet_of(&paper, w, h);
-        made.truncate(1);
-        made.push_front((w, h, sheet.clone()));
+        let [w, h, from, tall] = key;
+        let sheet = sheet_of(&paper, w.max(1), h.max(1), from..from + tall.max(1));
+        // Of a section and of a mod's page in a tall window
+        made.truncate(7);
+        made.push_front((key, sheet.clone()));
         sheet
     }
 }

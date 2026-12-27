@@ -252,6 +252,8 @@ export global Skin {
         : root.wood-colors;
     // Things lie on a sheet, and the menu and the headers on the boards around it.
     out property <bool> sheeted: root.id == "parchment";
+    // Of the sheet's edge, nothing is scrolled over it.
+    out property <length> tear: root.sheeted ? Gap.small : 0px;
     out property <Palette> rim: root.sheeted ? root.wood-colors : root.it;
     // Whether texts are darker than what is under them.
     out property <bool> light: root.id == "parchment" || root.id == "linen";
@@ -358,7 +360,8 @@ export global Pics {
     callback prepare(float, float);
     // The background, the logo and the icon in that many of the screen's pixels.
     pure callback boards(string, float, float) -> image;
-    pure callback sheet(float, float) -> image;
+    // Of that size, its rows from one and so many of them.
+    pure callback sheet(float, float, float, float) -> image;
     pure callback logo(float, float) -> image;
     pure callback icon(float, float) -> image;
     pure callback whole(string, float, float, int) -> image;

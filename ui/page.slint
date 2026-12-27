@@ -1,7 +1,7 @@
 import { Act, Mark, Page, Shot, ShotRow } from "types.slint";
 import { Gap, Over, Pics, Rim, Sizes, Skin, Tr } from "theme.slint";
 import {
-    Button, Framed, Heading, Link, Phrase, Scroll, SignView, Thumbnail,
+    Button, Framed, Heading, Link, Phrase, Scroll, Sheet, SignView, Thumbnail,
 } from "widgets.slint";
 import { ActView, ArtView, AuthorsView, Jobs, Words } from "mod.slint";
 
@@ -453,14 +453,12 @@ export component PageView inherits Rectangle {
                 }
             }
             Rectangle {
-                if Skin.sheeted: Image {
+                if Skin.sheeted: Sheet {
                     // Its shadow and teeth are out of the way of the padding.
                     x: -6px;
                     y: 0;
                     width: parent.width + 12px;
                     height: parent.height;
-                    source: Pics.sheet(round(self.width / 1phx), round(self.height / 1phx));
-                    image-fit: fill;
                 }
                 HorizontalLayout {
                     padding: Gap.edge;

@@ -1,6 +1,6 @@
 import { Notice, Update } from "types.slint";
-import { Gap, Sizes, Skin, Tr } from "theme.slint";
-import { Button, Framed, Heading, Logo, Scroll, Shadow } from "widgets.slint";
+import { Gap, Rim, Sizes, Skin, Tr } from "theme.slint";
+import { Button, Framed, Heading, Logo, Scroll } from "widgets.slint";
 import { Bar, Jobs } from "mod.slint";
 import { UpdateView } from "updates.slint";
 
@@ -22,8 +22,6 @@ component NoticeView inherits Framed {
     alarm: root.notice.bad;
     VerticalLayout {
         padding: Gap.mid;
-        padding-left: Gap.edge;
-        padding-right: Gap.edge;
         spacing: Gap.small;
         HorizontalLayout {
             spacing: Gap.mid;
@@ -121,12 +119,13 @@ component NoticeView inherits Framed {
 component SummaryView inherits VerticalLayout {
     in property <[string]> lines;
     in property <TextHorizontalAlignment> align;
+    in property <color> ink: Skin.text;
     alignment: center;
     spacing: Gap.tiny;
     for line in root.lines: Text {
         text: line;
         font-size: Sizes.text;
-        color: Skin.text;
+        color: root.ink;
         horizontal-alignment: root.align;
         wrap: word-wrap;
     }
@@ -164,20 +163,20 @@ export component HomeView inherits Rectangle {
     if !root.quiet: Rectangle {
         y: 0;
         height: root.top;
-        background: Skin.sheeted ? transparent : Skin.shade;
-        if !Skin.sheeted: Shadow { y: parent.height; }
         HorizontalLayout {
-            padding-left: Gap.edge;
-            padding-right: Gap.edge;
+            // On the lines of what is in the frames below.
+            padding-left: Gap.edge + Gap.mid;
+            padding-right: Gap.edge + Gap.mid;
             spacing: Gap.edge;
             if root.width >= 760px: VerticalLayout {
                 alignment: center;
-                Logo { height: 116px; }
+                Logo { height: 100px; }
             }
             SummaryView {
                 horizontal-stretch: 1;
                 lines: root.summary;
                 align: left;
+                ink: Rim.text;
             }
             VerticalLayout {
                 alignment: center;
@@ -191,9 +190,9 @@ export component HomeView inherits Rectangle {
     scroll := Scroll {
         visible: !root.quiet;
         x: Gap.edge;
-        y: root.top;
+        y: root.top + Skin.tear;
         width: root.width - 2 * Gap.edge + Gap.bar;
-        height: root.height - root.top;
+        height: root.height - self.y;
         content: body.preferred-height;
         body := VerticalLayout {
             y: 0;
@@ -210,6 +209,8 @@ export component HomeView inherits Rectangle {
             }
             if root.updates.length > 0: HorizontalLayout {
                 height: 56px;
+                padding-left: Gap.mid;
+                padding-right: Gap.mid;
                 Heading {
                     horizontal-stretch: 1;
                     text: Tr.s("Обновления: ", "Updates: ") + root.updates.length;

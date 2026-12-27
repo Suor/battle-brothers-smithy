@@ -2,7 +2,7 @@ import { Act, Art, Block, Card, HeldBack, Look, Mark, Notice, Owned, Page, Part,
     Row, Shot, Tab, Update }
     from "types.slint";
 import { Gap, Over, Pics, Sizes, Skin, Tr } from "theme.slint";
-import { Button, Dialog, Link, Shadow } from "widgets.slint";
+import { Button, Dialog, Link, Shadow, Sheet } from "widgets.slint";
 import { Jobs } from "mod.slint";
 import { Nav } from "nav.slint";
 import { HomeView } from "home.slint";
@@ -215,36 +215,32 @@ export component Launcher inherits Window {
             play => { root.play(); }
             language(ru) => { root.language(ru); }
         }
-        if Skin.sheeted && !root.page-open: Image {
+        if Skin.sheeted && !root.page-open: Sheet {
             x: place.x - Gap.small;
-            y: place.y - Gap.small;
+            y: place.head > 0px ? place.head : place.y - Gap.small;
             width: place.width + 2 * Gap.small;
-            height: place.height + 2 * Gap.small;
-            source: Pics.sheet(round(self.width / 1phx), round(self.height / 1phx));
-            image-fit: fill;
+            height: place.y + place.height + Gap.small - self.y;
         }
         place := Rectangle {
             // The sheet's edges stay seen.
             property <length> edge: Skin.sheeted ? Gap.mid : 0px;
             x: nav.width + self.edge;
-            y: self.edge;
+            // The top of a section with controls, it's on the boards.
+            property <length> head: root.page-open ? 0px
+                : root.section == "home" && !home.quiet ? home.top
+                : root.section == "mods" ? Gap.head
+                : root.section == "catalog" ? catalog.head : 0px;
+            y: self.head > 0px ? 0px : self.edge;
             width: root.width - nav.width - 2 * self.edge;
             height: parent.height - self.y - self.edge;
-            if (root.section == "mods" || root.section == "catalog") && !root.page-open
-                && !Skin.sheeted: Rectangle {
+            if self.head > 0px: Rectangle {
+                x: -place.edge;
                 y: 0;
-                height: root.section == "catalog" ? catalog.head : Gap.head;
-                background: Skin.shade;
-                Shadow { y: parent.height; }
-            }
-            if Skin.sheeted && !root.page-open && (root.section == "home" ? !home.quiet
-                : root.section == "mods" || root.section == "catalog"): Rectangle {
-                x: Gap.edge;
-                y: (root.section == "home" ? home.top : root.section == "mods" ? Gap.head
-                    : catalog.head) - 1px;
-                width: parent.width - 2 * Gap.edge;
-                height: 1px;
-                background: Skin.edge;
+                width: parent.width + 2 * place.edge;
+                // Goes on under the torn edge of the sheet.
+                height: place.head + place.edge;
+                background: Skin.sheeted ? Over.veil : Skin.shade;
+                if !Skin.sheeted: Shadow { y: parent.height; }
             }
             home := HomeView {
                 visible: root.section == "home" && !root.page-open;
@@ -326,9 +322,9 @@ export component Launcher inherits Window {
             }
             page-view := PageView {
                 x: -place.edge;
-                y: -place.edge;
+                y: -place.y;
                 width: parent.width + 2 * place.edge;
-                height: parent.height + 2 * place.edge;
+                height: parent.height + place.y + place.edge;
                 visible: root.page-open;
                 page: root.page;
                 view(i) => {
