@@ -7,7 +7,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps, ImageStat
 SIZE = (1600, 1000)
 # The screen, how much of its light stays, and the tint of the panel.
 SCREENS = {
-    "banner": ("inventory_background.png", 0.62, (74, 30, 24)),
+    "fire": ("loading_screen_11.jpg", 0.36, (74, 30, 24)),
     "north": ("loading_screen_06.jpg", 0.27, (30, 44, 56)),
     "forest": ("loading_screen_05.jpg", 0.29, (36, 46, 24)),
 }
@@ -33,7 +33,7 @@ SIGNS = {"unfinished": 6, "updated": 45}
 # The darkest and the lightest of rows of lists in each skin.
 ROWS = {
     "wood": ((8, 6, 4), (66, 50, 32)),
-    "banner": ((10, 5, 4), (78, 36, 28)),
+    "fire": ((10, 5, 4), (78, 36, 28)),
     "north": ((5, 7, 9), (42, 60, 74)),
     "forest": ((6, 8, 4), (48, 60, 32)),
     "parchment": ((150, 116, 70), (246, 234, 206)),
@@ -218,6 +218,10 @@ def main(ui, out):
     Image.open(ui / "skin/dialog_panel_02.png").save(out / "panel_wood.png")
     for name, (screen, light, tint) in SCREENS.items():
         back = ImageOps.fit(Image.open(ui / "screens" / screen).convert("RGB"), SIZE)
+        if name == "fire":
+            # Its night is blue.
+            red = ImageOps.colorize(back.convert("L"), "black", (255, 150, 110), (150, 40, 28))
+            back = Image.blend(back, red, 0.65)
         back.point(lambda v, light=light: int(v * light)).save(out / f"back_{name}.jpg", quality=88)
         tinted_panel(ui, (6, 6, 6), tint).save(out / f"panel_{name}.png")
     parchment(ui).save(out / "panel_parchment.png")

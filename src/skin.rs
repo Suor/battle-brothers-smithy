@@ -9,26 +9,26 @@ macro_rules! files {
 }
 
 const ART: [(&str, &[u8]); 58] = files![
-    "alarm_banner.jpg" "alarm_forest.jpg" "alarm_north.jpg" "alarm_parchment.jpg" "alarm_wood.jpg"
-    "arrow_left.png" "arrow_right.png" "back_banner.jpg" "back_forest.jpg" "back_north.jpg"
+    "alarm_fire.jpg" "alarm_forest.jpg" "alarm_north.jpg" "alarm_parchment.jpg" "alarm_wood.jpg"
+    "arrow_left.png" "arrow_right.png" "back_fire.jpg" "back_forest.jpg" "back_north.jpg"
     "barber_textbox.png" "button_azure.png" "button_azure_hovered.png" "button_copper.png"
     "button_copper_hovered.png" "button_crimson.png" "button_crimson_hovered.png" "button_gold.png"
     "button_gold_hovered.png" "button_iron.png" "button_iron_hovered.png" "button_leather.png"
     "button_leather_hovered.png" "button_moss.png" "button_moss_hovered.png" "button_pressed.png"
     "button_steel.png" "button_steel_hovered.png" "dialog_background_01.png" "main_menu_logo.png"
-    "panel_banner.png" "panel_forest.png" "panel_north.png" "panel_parchment.png" "panel_wood.png"
-    "parchment.png" "row_banner.jpg" "row_banner_hovered.jpg" "row_forest.jpg"
+    "panel_fire.png" "panel_forest.png" "panel_north.png" "panel_parchment.png" "panel_wood.png"
+    "parchment.png" "row_fire.jpg" "row_fire_hovered.jpg" "row_forest.jpg"
     "row_forest_hovered.jpg" "row_north.jpg" "row_north_hovered.jpg" "row_parchment.jpg"
     "row_parchment_hovered.jpg" "row_wood.jpg" "row_wood_hovered.jpg" "sign_english.png"
     "sign_unfinished.png" "sign_updated.png" "sign_warning.png" "slider_button.png"
-    "small_banner.jpg" "small_forest.jpg" "small_north.jpg" "small_parchment.jpg" "small_wood.jpg"
+    "small_fire.jpg" "small_forest.jpg" "small_north.jpg" "small_parchment.jpg" "small_wood.jpg"
     "text_input_300x40_default.png" "text_input_300x40_selected.png"
 ];
 /// Ids and names of the looks; their colors are in theme.slint.
 pub const LOOKS: [(&str, &str, &str); 5] = [
     ("parchment", "Пергамент", "Parchment"),
     ("wood", "Дерево", "Wood"),
-    ("banner", "Знамя", "Banner"),
+    ("fire", "Пожар", "Fire"),
     ("north", "Север", "North"),
     ("forest", "Чаща", "Forest"),
 ];
