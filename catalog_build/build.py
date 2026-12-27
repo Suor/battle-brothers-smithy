@@ -422,6 +422,13 @@ CONVENTION = re.compile(r"(?:feat|fix|refactor|chore|docs|perf|style)(\((?:.*?)\
 COMMIT = re.compile(r"\s*[\[(](?:(?:#\d+|[0-9a-f]{7,40})[\s,]*)+[\])](?:\(http[^)]*\))?")
 
 
+LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+
+
+def without_links(changes):
+    return [[v, [LINK.sub(r"\1", line) for line in lines]] for v, lines in changes]
+
+
 def release_notes(body):
     """The lines of a release on GitHub that tell its changes: the items with the headings over
     them, or the first paragraph when there are none."""
@@ -431,7 +438,7 @@ def release_notes(body):
     lines, heading, paragraph = [], None, []
     for line in body.replace("\r", "").split("\n"):
         text = COMMIT.sub("", line)
-        text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+        text = LINK.sub(r"\1", text)
         text = re.sub(r"\*\*|__|`", "", text).strip()
         if m := re.match(r"#+\s*(.+?):?$", text):
             heading = m[1].capitalize() if m[1].isupper() else m[1]
@@ -750,6 +757,8 @@ def main(out, refresh, pages_too):
         m["changes"] = [c for c in told if store.vkey(c[0]) <= store.vkey(m["version"])][:CHANGED]
         m["ru"]["changes"] = russian_changes(
             m["id"], MODS / m["id"] / "changes.ru.md", m["changes"])
+        for told in m, m["ru"]:
+            told["changes"] = without_links(told["changes"])
     zips = {m["id"]: out / "files" / f"{m['file']['sha256']}.zip" for m in mods}
     bundled = {id: {i for i, _ in store.read_zip(zip)["ids"]} for id, zip in zips.items()}
     loncher = ru.fetch(LONCHER_ZIPS, LONCHER, refresh)

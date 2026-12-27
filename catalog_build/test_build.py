@@ -213,6 +213,11 @@ def test_changes_by_version():
     assert lc.by_version(files) == [["1.1", ["one & two", "Fixes:"]], ["1.0", []]]
 
 
+def test_changes_without_links():
+    changes = [["1.1", ["Needs [Modern Hooks](https://x.y/1), [MSU](mod_msu) [soon]"]], ["1.0", []]]
+    assert lc.without_links(changes) == [["1.1", ["Needs Modern Hooks, MSU [soon]"]], ["1.0", []]]
+
+
 def test_changes_told_in_description():
     text = """[b]What it does[/b]
         [list][*]All[/list][b]Changelog versions 1.3.4 & 1.3.5[/b]
