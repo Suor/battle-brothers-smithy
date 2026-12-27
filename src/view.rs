@@ -1518,7 +1518,9 @@ impl State {
         let text = if russian.machine { "машинный перевод" } else { "на русском" };
         let is_newer = |v: &&str| compare(v, &m.release.version) == Some(Ordering::Greater);
         let newer = m.others.iter().map(|r| r.version.as_str()).find(is_newer);
-        Some(match newer {
+        // Said by the buttons already.
+        let told = !self.language_there(m, &self.held()).text.is_empty();
+        Some(match newer.filter(|_| !told) {
             Some(v) => format!("{text}, новая {v} en ещё не переведена"),
             None => text.into(),
         })
