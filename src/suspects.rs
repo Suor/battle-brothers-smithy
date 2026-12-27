@@ -40,6 +40,12 @@ impl Content<'_> {
         (self.zip.name.clone(), self.version().into())
     }
 
+    /// 0.5.0+abc1234 is made after 0.5.0, of two such the zip written last is newer.
+    fn made(&self) -> (bool, u128) {
+        let after = Regex::new(r"\d\+\w").unwrap();
+        (after.is_match(&self.zip.name), self.zip.modified)
+    }
+
     fn is_within(&self, other: &Self) -> bool {
         let ids = other.ids();
         !self.mods.is_empty() && self.ids().iter().all(|id| ids.contains(id))
@@ -110,7 +116,7 @@ pub fn suspects(at: &Installed) -> Vec<Suspect> {
         told.extend(same.iter().map(|c| c.zip.name.as_str()));
         same.sort_by(|a, b| {
             let newer = compare(b.version(), a.version()).unwrap_or(Ordering::Equal);
-            newer.then(b.build.cmp(&a.build))
+            newer.then(b.build.cmp(&a.build)).then_with(|| b.made().cmp(&a.made()))
         });
         found.push(Suspect::Copies {
             id: a.mods[0].0.clone(),
@@ -169,7 +175,7 @@ mod tests {
             Registered { id: id.into(), version: version.into(), name: String::new() }
         };
         let mods = mods.split(", ").filter(|m| !m.is_empty()).map(one).collect();
-        Zip { name: name.into(), sha: sha(name), mods }
+        Zip { name: name.into(), sha: sha(name), mods, modified: 0 }
     }
 
     fn found(zips: &[Zip]) -> Vec<Suspect> {
@@ -194,6 +200,22 @@ mod tests {
         let got = found(&[zip("new.zip", "mod_a 1.10"), zip("old.zip", "mod_a 1.9")]);
         let (id, extra) = ("mod_a".into(), vec![copy("old.zip", "1.9")]);
         assert_eq!(got, [Suspect::Copies { id, keep: copy("new.zip", "1.10"), extra }]);
+    }
+
+    #[test]
+    fn copies_of_one_version() {
+        let at = |name: &str, modified| Zip { modified, ..zip(name, "mod_a 0.5.0") };
+        let kept = |zips: &[Zip]| match &found(zips)[..] {
+            [Suspect::Copies { keep, .. }] => keep.0.clone(),
+            other => panic!("{other:?}"),
+        };
+        let [plain, old] = [at("mod_a_0.5.0.zip", 9), at("mod_a_0.5.0+aaaa222_TMP.zip", 1)];
+        let new = at("mod_a_0.5.0+ffff111_TMP.zip", 2);
+        assert_eq!(kept(&[plain.clone(), old.clone()]), old.name);
+        assert_eq!(kept(&[old.clone(), plain, new.clone()]), new.name);
+        assert_eq!(kept(&[at("mod_a_TMP.zip", 3), new.clone(), old]), new.name);
+        let mine = [at("mod_a_aaaa222_TMP.zip", 1), at("mod_a_ffff111_TMP.zip", 2)];
+        assert_eq!(kept(&mine), mine[1].name);
     }
 
     #[test]

@@ -27,6 +27,8 @@ pub struct Zip {
     pub name: String,
     pub sha: String,
     pub mods: Vec<Registered>,
+    /// When it was written, in nanoseconds.
+    pub modified: u128,
 }
 
 /// The data/ of the game's folder or of any dir in it a user may point at.
@@ -180,8 +182,8 @@ pub fn zips(data: &Path, home: &Path) -> io::Result<Vec<Zip>> {
         if !meta.is_file() || !name.to_lowercase().ends_with(".zip") {
             continue;
         }
-        let Hashed { sha, mods, .. } = hashes.get(&path, &meta)?;
-        zips.push(Zip { name, sha: sha.clone(), mods: mods.clone() });
+        let Hashed { sha, mods, modified, .. } = hashes.get(&path, &meta)?;
+        zips.push(Zip { name, sha: sha.clone(), mods: mods.clone(), modified: *modified });
     }
     hashes.save()?;
     zips.sort_by_key(|z| z.name.to_lowercase());
@@ -364,8 +366,10 @@ mod tests {
         t.put("data/a.txt", "");
         t.put("data/BACKUP/c.zip", "");
         let sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-        let want = [Zip { name: "b.ZIP".into(), sha: sha.into(), mods: vec![] }];
-        assert_eq!(zips(&t.path("data"), &t.path("")).unwrap(), want);
+        let found = zips(&t.path("data"), &t.path("")).unwrap();
+        let modified = found[0].modified;
+        let want = [Zip { name: "b.ZIP".into(), sha: sha.into(), mods: vec![], modified }];
+        assert_eq!(found, want);
         let kept = fs::read_to_string(t.path("hashes.json")).unwrap();
         t.put("hashes.json", &kept.replace(sha, "remembered"));
         assert_eq!(zips(&t.path("data"), &t.path("")).unwrap()[0].sha, "remembered");
