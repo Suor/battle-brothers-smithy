@@ -20,7 +20,7 @@ pub fn tell(name: &str, name_ru: &str) {
         "[Desktop Entry]\nType=Application\nName={name}: Battle Brothers mods\n\
          Name[ru]={name_ru}: моды Battle Brothers\n\
          Keywords=launcher;mods;camp;smithy;bb;bbm;battle;battle brothers;mod manager;\
-         лаунчер;моды;кузница;кузня;\nExec=\"{}\"\nIcon={}\n\
+         лаунчер;моды;кузница;кузня;кузнец;браток;\nExec=\"{}\"\nIcon={}\n\
          Categories=Game;\nStartupWMClass={ID}\n",
         update::exe().display(),
         icon.display()
