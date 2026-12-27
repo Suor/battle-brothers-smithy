@@ -41,7 +41,8 @@ impl Content<'_> {
     }
 
     /// Greater for a zip made later: 0.5.0+2-abc1234 is the 2nd commit after 0.5.0, one with
-    /// uncommitted changes has a time too. When names don't tell, the zip written last is.
+    /// uncommitted changes has a time too. When names don't tell, the one with the newest file
+    /// inside is.
     fn made(&self) -> impl Ord + use<> {
         let name = &self.zip.name;
         let build = r"(\d[^+_]*)\+(\d+)-[0-9a-f]{7,}(?:-dirty\.(\d+\.\d+))?";
@@ -50,7 +51,7 @@ impl Content<'_> {
             (key(&c[1]), c[2].parse::<u32>().ok(), dirty)
         });
         let is_after = Regex::new(r"\d\+\w").unwrap().is_match(name);
-        (is_after, build, self.zip.modified)
+        (is_after, build, self.zip.packed)
     }
 
     fn is_within(&self, other: &Self) -> bool {
@@ -182,7 +183,7 @@ mod tests {
             Registered { id: id.into(), version: version.into(), name: String::new() }
         };
         let mods = mods.split(", ").filter(|m| !m.is_empty()).map(one).collect();
-        Zip { name: name.into(), sha: sha(name), mods, modified: 0 }
+        Zip { name: name.into(), sha: sha(name), mods, packed: 0 }
     }
 
     fn found(zips: &[Zip]) -> Vec<Suspect> {
@@ -211,7 +212,7 @@ mod tests {
 
     #[test]
     fn copies_of_one_version() {
-        let at = |name: &str, modified| Zip { modified, ..zip(name, "mod_a 0.5.0") };
+        let at = |name: &str, packed| Zip { packed, ..zip(name, "mod_a 0.5.0") };
         let kept = |zips: &[Zip]| match &found(zips)[..] {
             [Suspect::Copies { keep, .. }] => keep.0.clone(),
             other => panic!("{other:?}"),

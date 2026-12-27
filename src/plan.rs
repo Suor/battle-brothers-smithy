@@ -724,7 +724,7 @@ mod tests {
 
     fn there(zips: &[(&str, &str)], c: &Catalog) -> Installed {
         let zip = |(id, v): &(&str, &str)| {
-            Zip { name: format!("{id}.zip"), sha: sha(&body(id, v)), mods: vec![], modified: 0 }
+            Zip { name: format!("{id}.zip"), sha: sha(&body(id, v)), mods: vec![], packed: 0 }
         };
         Installed::new(&zips.iter().map(zip).collect::<Vec<_>>(), c)
     }
@@ -929,7 +929,7 @@ mod tests {
             &[],
         );
         let at = |names: &[&str]| {
-            let zip = |name: &&str| Zip { name: name.to_string(), sha: "?".into(), mods: vec![], modified: 0 };
+            let zip = |name: &&str| Zip { name: name.to_string(), sha: "?".into(), mods: vec![], packed: 0 };
             Installed::new(&names.iter().map(zip).collect::<Vec<_>>(), &c)
         };
         let like = |id: &str, zip: &str| Problem::Lookalike { id: id.into(), zip: zip.into() };
@@ -948,7 +948,7 @@ mod tests {
             let (id, version) = s.split_once(' ').unwrap();
             Registered { id: id.into(), version: version.into(), name: format!("The {id}") }
         };
-        Zip { name: name.into(), sha: "?".into(), mods: mods.iter().map(one).collect(), modified: 0 }
+        Zip { name: name.into(), sha: "?".into(), mods: mods.iter().map(one).collect(), packed: 0 }
     }
 
     #[test]
@@ -1043,7 +1043,7 @@ mod tests {
     fn an_old_copy_by_the_new_one_is_no_update() {
         let c = catalog(&[entry("a", "2", "content", "", "")], &[("a", "1")]);
         let zip = |v: &str| {
-            Zip { name: format!("a-{v}.zip"), sha: sha(&body("a", v)), mods: vec![], modified: 0 }
+            Zip { name: format!("a-{v}.zip"), sha: sha(&body("a", v)), mods: vec![], packed: 0 }
         };
         assert_eq!(Installed::new(&[zip("1"), zip("2")], &c).outdated(&c), Vec::<&str>::new());
         assert_eq!(Installed::new(&[zip("1")], &c).outdated(&c), ["a"]);
@@ -1063,12 +1063,12 @@ mod tests {
         c.speak(true);
         let name = "big-russian.zip".to_string();
         let registered = Registered { id: "big".into(), version: "1".into(), name: String::new() };
-        let big = Zip { sha: name.clone(), name, mods: vec![registered], modified: 0 };
+        let big = Zip { sha: name.clone(), name, mods: vec![registered], packed: 0 };
         let art = Zip {
             name: "art_part.zip".into(),
             sha: sha(&body("art_part", "1.0")),
             mods: vec![],
-            modified: 0,
+            packed: 0,
         };
         let there = Installed::new(&[big, art], &c);
         assert_eq!(format!("{:?}", there.state(&c.mods[0], &c)), "Installed(\"1\")");
@@ -1099,7 +1099,7 @@ mod tests {
                 version: version.to_string(),
                 name: String::new(),
             };
-            Zip { name: name.into(), sha: name.into(), mods: mods.iter().map(one).collect(), modified: 0 }
+            Zip { name: name.into(), sha: name.into(), mods: mods.iter().map(one).collect(), packed: 0 }
         };
         let zips = [
             zip("big-russian.zip", &[("big", "2")]),
@@ -1162,7 +1162,7 @@ mod tests {
                 version: "2".into(),
                 name: String::new(),
             };
-            Zip { name: name.into(), sha: name.into(), mods: ids.iter().map(one).collect(), modified: 0 }
+            Zip { name: name.into(), sha: name.into(), mods: ids.iter().map(one).collect(), packed: 0 }
         };
         let zips = [zip("useful.zip", &["a_net", "useful"]), zip("own_2.zip", &["a_lib", "own"])];
         let there = Installed::new(&zips, &c);

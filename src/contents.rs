@@ -41,6 +41,17 @@ pub fn read(path: &Path) -> Vec<Registered> {
     registered(&first, &texts(&|n| !is_first(n) && near(n)))
 }
 
+/// The time of the newest file inside, as DOS keeps it, 0 when it isn't a zip. The zip's own time
+/// changes when it's copied or downloaded.
+pub fn packed(path: &Path) -> u32 {
+    let Some(mut zip) = File::open(path).ok().and_then(|f| ZipArchive::new(f).ok()) else {
+        return 0;
+    };
+    let all = 0..zip.len();
+    let times = all.filter_map(|i| zip.by_index_raw(i).ok()?.last_modified());
+    times.map(|t| u32::from(t.datepart()) << 16 | u32::from(t.timepart())).max().unwrap_or(0)
+}
+
 const REGISTER: [&str; 3] = ["Hooks.register", "Hooks.__unverifiedRegister", "mods_registerMod"];
 
 fn slashes(path: &str) -> usize {
@@ -176,6 +187,22 @@ mod tests {
 
     fn expected(id: &str, version: &str, name: &str) -> Vec<(String, String, String)> {
         vec![(id.into(), version.into(), name.into())]
+    }
+
+    #[test]
+    fn packed_is_the_newest_time_inside() {
+        let dir = crate::testing::Temp::new();
+        let path = dir.path("a.zip");
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        for (name, day) in [("a.nut", 24), ("b.nut", 27), ("c.nut", 25)] {
+            let time = zip::DateTime::from_date_and_time(2026, 12, day, 9, 30, 0).unwrap();
+            let options = zip::write::SimpleFileOptions::default().last_modified_time(time);
+            zip.start_file(name, options).unwrap();
+        }
+        zip.finish().unwrap();
+        // 7 bits of the year since 1980, 4 of the month, 5 of the day; 5 of hours, 6 of minutes.
+        assert_eq!(packed(&path), (46 << 9 | 12 << 5 | 27) << 16 | 9 << 11 | 30 << 5);
+        assert_eq!(packed(&dir.path("none.zip")), 0);
     }
 
     #[test]

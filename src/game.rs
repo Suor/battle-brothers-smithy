@@ -27,8 +27,8 @@ pub struct Zip {
     pub name: String,
     pub sha: String,
     pub mods: Vec<Registered>,
-    /// When it was written, in nanoseconds.
-    pub modified: u128,
+    /// See contents::packed().
+    pub packed: u32,
 }
 
 /// The data/ of the game's folder or of any dir in it a user may point at.
@@ -100,6 +100,7 @@ fn places() -> (Vec<PathBuf>, Vec<PathBuf>) {
 struct Hashed {
     size: u64,
     modified: u128,
+    packed: u32,
     sha: String,
     mods: Vec<Registered>,
 }
@@ -124,7 +125,8 @@ impl Hashes {
             io::copy(&mut fs::File::open(path)?, &mut hash)?;
             self.counted = true;
             let (size, sha, mods) = (meta.len(), hex(hash), contents::read(path));
-            self.all.insert(path.into(), Hashed { size, modified, sha, mods });
+            let packed = contents::packed(path);
+            self.all.insert(path.into(), Hashed { size, modified, packed, sha, mods });
         }
         Ok(&self.all[path])
     }
@@ -182,8 +184,8 @@ pub fn zips(data: &Path, home: &Path) -> io::Result<Vec<Zip>> {
         if !meta.is_file() || !name.to_lowercase().ends_with(".zip") {
             continue;
         }
-        let Hashed { sha, mods, modified, .. } = hashes.get(&path, &meta)?;
-        zips.push(Zip { name, sha: sha.clone(), mods: mods.clone(), modified: *modified });
+        let Hashed { sha, mods, packed, .. } = hashes.get(&path, &meta)?;
+        zips.push(Zip { name, sha: sha.clone(), mods: mods.clone(), packed: *packed });
     }
     hashes.save()?;
     zips.sort_by_key(|z| z.name.to_lowercase());
@@ -367,8 +369,7 @@ mod tests {
         t.put("data/BACKUP/c.zip", "");
         let sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         let found = zips(&t.path("data"), &t.path("")).unwrap();
-        let modified = found[0].modified;
-        let want = [Zip { name: "b.ZIP".into(), sha: sha.into(), mods: vec![], modified }];
+        let want = [Zip { name: "b.ZIP".into(), sha: sha.into(), mods: vec![], packed: 0 }];
         assert_eq!(found, want);
         let kept = fs::read_to_string(t.path("hashes.json")).unwrap();
         t.put("hashes.json", &kept.replace(sha, "remembered"));
