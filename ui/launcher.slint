@@ -215,6 +215,14 @@ export component Launcher inherits Window {
             play => { root.play(); }
             language(ru) => { root.language(ru); }
         }
+        if place.head > 0px: Rectangle {
+            x: nav.width;
+            y: 0;
+            width: root.width - self.x;
+            height: place.head;
+            background: Skin.sheeted ? Over.veil : Skin.shade;
+            Shadow { y: parent.height; }
+        }
         if Skin.sheeted && !root.page-open: Sheet {
             x: place.x - Gap.small;
             y: place.head > 0px ? place.head : place.y - Gap.small;
@@ -233,15 +241,6 @@ export component Launcher inherits Window {
             y: self.head > 0px ? 0px : self.edge;
             width: root.width - nav.width - 2 * self.edge;
             height: parent.height - self.y - self.edge;
-            if self.head > 0px: Rectangle {
-                x: -place.edge;
-                y: 0;
-                width: parent.width + 2 * place.edge;
-                // Goes on under the torn edge of the sheet.
-                height: place.head + place.edge;
-                background: Skin.sheeted ? Over.veil : Skin.shade;
-                if !Skin.sheeted: Shadow { y: parent.height; }
-            }
             home := HomeView {
                 visible: root.section == "home" && !root.page-open;
                 notices: root.notices;
