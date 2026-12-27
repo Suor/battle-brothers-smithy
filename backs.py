@@ -36,7 +36,6 @@ ROWS = {
     "fire": ((10, 5, 4), (78, 36, 28)),
     "north": ((5, 7, 9), (42, 60, 74)),
     "forest": ((6, 8, 4), (48, 60, 32)),
-    "parchment": ((150, 116, 70), (246, 234, 206)),
 }
 
 
@@ -122,8 +121,7 @@ def rows(ui, out):
     for name, (dark, light) in ROWS.items():
         row = ImageOps.colorize(grey, dark, light)
         row.save(out / f"row_{name}.jpg", quality=92)
-        lit = 1.08 if name == "parchment" else 1.45
-        bright = row.point(lambda v, lit=lit: min(255, int(v * lit)))
+        bright = row.point(lambda v: min(255, int(v * 1.45)))
         bright.save(out / f"row_{name}_hovered.jpg", quality=92)
         row.paste(bloody, (0, 0), blood)
         row.save(out / f"alarm_{name}.jpg", quality=92)

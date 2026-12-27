@@ -1,6 +1,6 @@
 //! The game's art and fonts.
 use crate::{Launcher, Look, Skin};
-use image::{DynamicImage, RgbaImage, imageops, imageops::FilterType};
+use image::{DynamicImage, Rgba, RgbaImage, imageops, imageops::FilterType};
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, fontique_012};
 use std::{cell::RefCell, collections::HashMap, ops::Range, sync::Arc};
 
@@ -8,8 +8,8 @@ macro_rules! files {
     ($($name:literal)*) => { [$(($name, include_bytes!(concat!("../skin/", $name)))),*] };
 }
 
-const ART: [(&str, &[u8]); 58] = files![
-    "alarm_fire.jpg" "alarm_forest.jpg" "alarm_north.jpg" "alarm_parchment.jpg" "alarm_wood.jpg"
+const ART: [(&str, &[u8]); 55] = files![
+    "alarm_fire.jpg" "alarm_forest.jpg" "alarm_north.jpg" "alarm_wood.jpg"
     "arrow_left.png" "arrow_right.png" "back_fire.jpg" "back_forest.jpg" "back_north.jpg"
     "barber_textbox.png" "button_azure.png" "button_azure_hovered.png" "button_copper.png"
     "button_copper_hovered.png" "button_crimson.png" "button_crimson_hovered.png" "button_gold.png"
@@ -18,8 +18,8 @@ const ART: [(&str, &[u8]); 58] = files![
     "button_steel.png" "button_steel_hovered.png" "dialog_background_01.png" "main_menu_logo.png"
     "panel_fire.png" "panel_forest.png" "panel_north.png" "panel_parchment.png" "panel_wood.png"
     "parchment.png" "row_fire.jpg" "row_fire_hovered.jpg" "row_forest.jpg"
-    "row_forest_hovered.jpg" "row_north.jpg" "row_north_hovered.jpg" "row_parchment.jpg"
-    "row_parchment_hovered.jpg" "row_wood.jpg" "row_wood_hovered.jpg" "sign_english.png"
+    "row_forest_hovered.jpg" "row_north.jpg" "row_north_hovered.jpg"
+    "row_wood.jpg" "row_wood_hovered.jpg" "sign_english.png"
     "sign_unfinished.png" "sign_updated.png" "sign_warning.png" "slider_button.png"
     "small_fire.jpg" "small_forest.jpg" "small_north.jpg" "small_parchment.jpg" "small_wood.jpg"
     "text_input_300x40_default.png" "text_input_300x40_selected.png"
@@ -251,8 +251,7 @@ fn cut(name: &str, edge: u16) -> Image {
 
 /// The art of a frame of any size, for `Tiled`: the middle goes with its mirror, so it repeats with
 /// no seams. `edges` are from the top, the right, the bottom and the left.
-fn framed(name: &str, edges: [u16; 4]) -> Image {
-    let i = trimmed(art(name));
+fn framed(i: RgbaImage, edges: [u16; 4]) -> Image {
     let [top, right, bottom, left] = edges.map(u32::from);
     let (across, down) = (i.width() - left - right, i.height() - top - bottom);
     let from = |at: u32, edge: u32, len: u32| match at.checked_sub(edge) {
@@ -267,6 +266,22 @@ fn framed(name: &str, edges: [u16; 4]) -> Image {
     let [top, right, bottom, left] = edges;
     twice.set_nine_slice_edges(top, right, bottom, left);
     twice
+}
+
+/// A card on the parchment: the paper is seen through, a bit darker and outlined by a pen.
+fn inked(ink: [u8; 3], depth: f32) -> RgbaImage {
+    const SIZE: u32 = 480;
+    RgbaImage::from_fn(SIZE, SIZE, |x, y| {
+        let edge = x.min(y).min(SIZE - 1 - x).min(SIZE - 1 - y) as f32 + 0.5;
+        let (x, y) = (x as f32, y as f32);
+        let shaky = edge + 1.4 * (noise(x / 22.0, y / 22.0) - 0.5);
+        let flow = 0.6 + 0.4 * noise(x / 14.0 + 99.0, y / 14.0);
+        let line = |at: f32, half: f32| (half + 0.5 - (shaky - at).abs()).clamp(0.0, 1.0) * flow;
+        let inside = (shaky - 2.0).clamp(0.0, 1.0);
+        let wash = inside * depth * (0.09 + 0.16 * (-edge / 9.0).exp());
+        let clear = (1.0 - wash) * (1.0 - 0.9 * line(2.0, 0.8)) * (1.0 - 0.5 * line(5.0, 0.2));
+        Rgba([ink[0], ink[1], ink[2], ((1.0 - clear) * 255.0) as u8])
+    })
 }
 
 /// Of a kind, as they are and under the mouse.
@@ -284,11 +299,18 @@ fn known(all: &[(&'static str, &str, &str)], id: &str) -> &'static str {
 
 pub fn wear(ui: &Launcher, id: &str) {
     let (skin, id) = (ui.global::<Skin>(), known(&LOOKS, id));
-    skin.set_panel(framed(&format!("panel_{id}"), [40; 4]));
-    skin.set_row(framed(&format!("row_{id}"), [40; 4]));
-    skin.set_row_hovered(framed(&format!("row_{id}_hovered"), [40; 4]));
+    let of = |name: &str| trimmed(art(name));
+    skin.set_panel(framed(of(&format!("panel_{id}")), [40; 4]));
+    let [row, hovered, alarm] = match id {
+        "parchment" => [([96, 56, 22], 1.0), ([96, 56, 22], 1.8), ([150, 20, 8], 1.2)]
+            .map(|(ink, depth)| inked(ink, depth)),
+        _ => [format!("row_{id}"), format!("row_{id}_hovered"), format!("alarm_{id}")]
+            .map(|name| of(&name)),
+    };
+    skin.set_row(framed(row, [40; 4]));
+    skin.set_row_hovered(framed(hovered, [40; 4]));
     // The blood runs down the right.
-    skin.set_alarm(framed(&format!("alarm_{id}"), [42, 54, 40, 40]));
+    skin.set_alarm(framed(alarm, [42, 54, 40, 40]));
     skin.set_id(id.into());
 }
 
