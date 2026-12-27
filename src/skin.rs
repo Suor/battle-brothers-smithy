@@ -208,14 +208,22 @@ pub fn sheet() -> impl Fn(f32, f32) -> Image + 'static {
     }
 }
 
-/// The logo in as many pixels as asked for, smoothed; there are only a few sizes of it.
 pub fn logo() -> impl Fn(f32, f32) -> Image + 'static {
-    let logo = DynamicImage::ImageRgba8(art("main_menu_logo"));
+    smoothed(art("main_menu_logo"))
+}
+
+pub fn icon() -> impl Fn(f32, f32) -> Image + 'static {
+    smoothed(decoded(ICON))
+}
+
+/// The picture in as many pixels as asked for; there are only a few sizes of it.
+fn smoothed(picture: RgbaImage) -> impl Fn(f32, f32) -> Image + 'static {
+    let picture = DynamicImage::ImageRgba8(picture);
     let made = RefCell::new(HashMap::new());
     move |w, h| {
         let (w, h) = ((w as u32).max(1), (h as u32).max(1));
         let make = || {
-            let i = logo.resize_exact(w, h, FilterType::CatmullRom).to_rgba8();
+            let i = picture.resize_exact(w, h, FilterType::CatmullRom).to_rgba8();
             Image::from_rgba8(SharedPixelBuffer::clone_from_slice(i.as_raw(), w, h))
         };
         made.borrow_mut().entry((w, h)).or_insert_with(make).clone()

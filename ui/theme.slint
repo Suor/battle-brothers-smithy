@@ -356,10 +356,11 @@ export global Pics {
     pure callback thumbnail(string, float, float, int) -> image;
     // Makes those of all the mods ahead, in as many pixels as the cards have.
     callback prepare(float, float);
-    // The background and the logo in that many of the screen's pixels.
+    // The background, the logo and the icon in that many of the screen's pixels.
     pure callback boards(string, float, float) -> image;
     pure callback sheet(float, float) -> image;
     pure callback logo(float, float) -> image;
+    pure callback icon(float, float) -> image;
     pure callback whole(string, float, float, int) -> image;
 }
 

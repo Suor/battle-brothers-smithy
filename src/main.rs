@@ -1015,6 +1015,7 @@ fn main() -> Result<(), slint::PlatformError> {
     pics.on_boards(move |id, w, h| boards(&id, w, h));
     pics.on_sheet(skin::sheet());
     pics.on_logo(skin::logo());
+    pics.on_icon(skin::icon());
     pics.on_whole(|f, w, h, _| app.pictures.whole(&f, w as u32, h as u32));
     on(&ui);
 

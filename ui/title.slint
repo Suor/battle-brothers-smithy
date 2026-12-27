@@ -1,4 +1,4 @@
-import { Gap, Over, Sizes, Skin, Tr } from "theme.slint";
+import { Gap, Over, Pics, Sizes, Tr } from "theme.slint";
 import { Heading } from "widgets.slint";
 
 component Sign inherits Rectangle {
@@ -36,7 +36,7 @@ export component TitleBar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Image {
-                source: Skin.icon;
+                source: Pics.icon(round(self.width / 1phx), round(self.height / 1phx));
                 width: 24px;
                 height: 24px;
             }
