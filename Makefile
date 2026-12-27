@@ -4,6 +4,8 @@ ART = $(UI)/skin
 FONTS = ../base/data_014/gfx/fonts
 # The loose one the game reads: that in the archive has thin Russian letters
 TITLES = $(HOME)/.local/share/Steam/steamapps/common/Battle\ Brothers/data/gfx/fonts/cinzel
+# The middle of popup_full.png
+PAPER = $(HOME)/projects/love/gfx/parchment.png
 SKIN = dialog_background_01 main_menu_logo barber_textbox text_input_300x40_default \
 	text_input_300x40_selected slider_button arrow_left arrow_right
 CACHE = $(HOME)/.cache/bbm-launcher
@@ -14,13 +16,13 @@ WIN7 = x86_64-win7-windows-msvc
 
 # The programs lie here
 run:
-	./bbm-launcher
+	./smithy
 
 # Launchers take each build from the catalog themselves
 fast: skin
 	$(JOBS) cargo build --profile fast -j 8
-	cp --remove-destination $(CACHE)/target/fast/bbm-launcher .
-	python3 publish.py linux bbm-launcher
+	cp --remove-destination $(CACHE)/target/fast/smithy .
+	python3 publish.py linux smithy
 
 build: skin
 	$(JOBS) cargo build --release -j 8
@@ -29,12 +31,13 @@ test: skin
 	$(JOBS) cargo test -j 8
 	python3 -m pytest -q -p no:cacheprovider tests catalog_build
 
-skin: Makefile icon.py backs.py
+skin: Makefile icon.py icon.png backs.py
 	mkdir -p skin/fonts
 	cp $(SKIN:%=$(ART)/%.png) skin/
 	cp $(TITLES)/Cinzel-Bold.ttf $(FONTS)/free_universal/FreeUniversal-BoldItalic.ttf \
 		$(FONTS)/free_universal/FreeUniversal-{Regular,Bold,Italic}-edited.ttf skin/fonts/
-	python3 icon.py skin/main_menu_logo.png skin/icon
+	cp $(PAPER) skin/
+	python3 icon.py skin/icon
 	python3 backs.py $(UI) skin
 	touch skin
 
@@ -50,8 +53,8 @@ win7: skin
 		export CARGO_TARGET_X86_64_WIN7_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static" && \
 		$(JOBS) cargo xwin build --release -j 8 -Z build-std=std,panic_abort \
 		--target $(WIN7) --target-dir $(CACHE)/target-win7
-	cp $(CACHE)/target-win7/$(WIN7)/release/bbm-launcher.exe .
-	python3 publish.py windows bbm-launcher.exe
+	cp $(CACHE)/target-win7/$(WIN7)/release/smithy.exe .
+	python3 publish.py windows smithy.exe
 
 SHELL = /bin/bash
 .PHONY: run fast build test catalog win7
