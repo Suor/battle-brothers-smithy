@@ -12,6 +12,8 @@ mod game;
 mod home;
 mod install;
 mod jobs;
+#[cfg(test)]
+mod lines;
 mod pictures;
 mod plan;
 mod skin;

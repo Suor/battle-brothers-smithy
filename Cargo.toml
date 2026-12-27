@@ -34,6 +34,9 @@ windows-sys = { version = "0.61", features = [
 ] }
 winreg = "0.56"
 
+[dev-dependencies]
+i-slint-backend-testing = "=1.19.1"
+
 [build-dependencies]
 slint-build = "1.19"
 

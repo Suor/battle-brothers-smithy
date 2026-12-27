@@ -1,5 +1,8 @@
 fn main() {
-    slint_build::compile("ui/launcher.slint").unwrap();
+    // Tests look for elements by their types.
+    let is_debug = std::env::var("PROFILE").as_deref() == Ok("debug");
+    let config = slint_build::CompilerConfiguration::new().with_debug_info(is_debug);
+    slint_build::compile_with_config("ui/launcher.slint", config).unwrap();
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         // Windows 7 has neither, src/win7.rs stands in for them.
         println!("cargo::rustc-link-arg-bins=/DELAYLOAD:combase.dll");

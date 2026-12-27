@@ -3944,6 +3944,7 @@ name = "smithy"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "i-slint-backend-testing",
  "image",
  "regex-lite",
  "rfd",
