@@ -198,13 +198,17 @@ fn history(m: &Mod, there: Option<&str>, ru: bool) -> Vec<Block> {
 }
 
 fn plain(kind: &str, text: &str) -> Block {
-    Block { kind: kind.into(), text: StyledText::from_plain_text(text), plain: text.into() }
+    let (kind, shown) = (kind.into(), StyledText::from_plain_text(text));
+    Block { kind, text: shown, plain: text.into(), depth: 0 }
 }
 
 fn change_lines(lines: &[String]) -> impl Iterator<Item = Block> {
     lines.iter().map(|line| {
-        let title = line.len() < 40 && line.ends_with(':');
-        plain(if title { "p" } else { "li" }, line)
+        let text = line.trim_start();
+        // Two spaces a level.
+        let depth = (line.len() - text.len()) as i32 / 2;
+        let title = depth == 0 && line.len() < 40 && line.ends_with(':');
+        Block { depth, ..plain(if title { "p" } else { "li" }, text) }
     })
 }
 
@@ -1675,6 +1679,7 @@ impl State {
                 kind: b.kind.as_str().into(),
                 text: styled(b),
                 plain: "".into(),
+                depth: 0,
             })),
             changes: model(history(m, there, ru)),
             shots: model(shots),
@@ -1855,6 +1860,14 @@ mod tests {
         let page = [(vec![0, 1, 2], 5.25), (vec![3], 3.)];
         assert_eq!(told(&[1.75; 4], Shots::Page), page);
         assert_eq!(told(&[1.75; 5], Shots::Strip), [(vec![0, 1, 2, 3], 7.), (vec![4], 5.4)]);
+    }
+
+    #[test]
+    fn nested_changes() {
+        let lines = ["Major:", "One", "  Its part:", "    Of it"].map(String::from);
+        let told = change_lines(&lines).map(|b| format!("{} {} {}", b.kind, b.depth, b.plain));
+        let expected = ["p 0 Major:", "li 0 One", "li 1 Its part:", "li 2 Of it"];
+        assert_eq!(told.collect::<Vec<_>>(), expected);
     }
 
     #[test]

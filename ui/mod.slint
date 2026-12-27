@@ -206,6 +206,7 @@ export component Words inherits VerticalLayout {
     alignment: start;
     for b in root.blocks: HorizontalLayout {
         padding-top: b.kind == "h" ? Gap.mid : 0px;
+        padding-left: b.depth * Gap.edge;
         if b.kind == "li": Text {
             width: Gap.edge;
             text: "•";

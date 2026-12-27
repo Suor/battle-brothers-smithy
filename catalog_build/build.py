@@ -332,7 +332,8 @@ def russian_changes(id, path, changes):
     for v, lines in changes:
         if v in told and len(told[v]) != len(lines):
             warn(f"{id}: {len(told.pop(v))} lines of {v} in {path.name}, {len(lines)} in English")
-    return [[v, told[v]] for v, _ in changes if v in told]
+    nested = lambda line, by: by[:len(by) - len(by.lstrip())] + line
+    return [[v, [*map(nested, told[v], lines)]] for v, lines in changes if v in told]
 
 
 def game_version(spec):
@@ -431,23 +432,25 @@ def without_links(changes):
 
 def release_notes(body):
     """The lines of a release on GitHub that tell its changes: the items with the headings over
-    them, or the first paragraph when there are none."""
+    them, or the first paragraph when there are none. Nested items start with two spaces a level."""
     body = re.sub(r"<!--.*?-->|!\[[^\]]*\]\([^)]*\)", "", body or "", flags=re.S)
     if m := re.search(r"^#+ *change ?log\b.*$", body, re.M | re.I):
         body = body[m.end():]
-    lines, heading, paragraph = [], None, []
+    lines, heading, paragraph, levels = [], None, [], []
     for line in body.replace("\r", "").split("\n"):
+        indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
         text = COMMIT.sub("", line)
         text = LINK.sub(r"\1", text)
         text = re.sub(r"\*\*|__|`", "", text).strip()
         if m := re.match(r"#+\s*(.+?):?$", text):
-            heading = m[1].capitalize() if m[1].isupper() else m[1]
+            heading, levels = m[1].capitalize() if m[1].isupper() else m[1], []
         elif m := re.match(r"[-*•]\s+(.+)$", text):
             lines += [f"{heading}:"] if heading else []
             text, heading = m[1], None
+            levels = [i for i in levels if i < indent] + [indent]
             if m := CONVENTION.match(text):
                 text = ("Removed: " if m[1] == "(del)" else "") + text[m.end():]
-            lines.append(text[0].upper() + text[1:])
+            lines.append("  " * (len(levels) - 1) + text[0].upper() + text[1:])
         elif text and not lines:
             paragraph.append(text)
     return lines or paragraph[:1]

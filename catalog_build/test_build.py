@@ -249,8 +249,9 @@ def test_release_notes():
 - feat(del)!: old fix (#25 1477cc1)
 """
     assert lc.release_notes(body) == [
-        "Features:", "Add OnShow callbacks", "Pass showArrow:false to hide it.",
+        "Features:", "Add OnShow callbacks", "  Pass showArrow:false to hide it.",
         "Fixes:", "Weak ref", "Removed: old fix"]
+    assert lc.release_notes("- a\n\t- b\n\t\t- c\n\t- d\n- e\n") == ["A", "  B", "    C", "  D", "E"]
     assert lc.release_notes("Install it.\n- by hand\n## Changelog:\n- New") == ["New"]
     assert lc.release_notes("A hotfix (#5).\n\nThanks") == ["A hotfix."]
     assert lc.release_notes(None) == []
@@ -264,8 +265,8 @@ def test_languages_of_files():
 
 def test_changes_in_russian(tmp_path, capsys):
     (path := tmp_path / "changes.ru.md").write_text("# 1.1\n- раз\n- два\n\n# 1.0\n- три\n")
-    changes = [["1.2", ["new"]], ["1.1", ["one", "two"]], ["1.0", ["three", "four"]]]
-    assert lc.russian_changes("mod_a", path, changes) == [["1.1", ["раз", "два"]]]
+    changes = [["1.2", ["new"]], ["1.1", ["one", "  two"]], ["1.0", ["three", "four"]]]
+    assert lc.russian_changes("mod_a", path, changes) == [["1.1", ["раз", "  два"]]]
     assert capsys.readouterr().err == \
         "WARNING mod_a: 1 lines of 1.0 in changes.ru.md, 2 in English\n"
     assert lc.russian_changes("mod_a", tmp_path / "none", changes) == []
