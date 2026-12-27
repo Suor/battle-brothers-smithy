@@ -128,14 +128,19 @@ def parchment(ui):
     return whole
 
 
-def sheet(torn):
-    """The one things lie on: on its side, with the grain of a paper."""
-    whole = torn.transpose(Image.ROTATE_90).resize((1160, 640), Image.LANCZOS)
-    grain = noise(SIZE, 4).crop((0, 0, *whole.size))
-    soft = ImageChops.soft_light(whole.convert("RGB"), Image.merge("RGB", [grain] * 3))
-    paper = Image.blend(whole.convert("RGB"), soft, 0.4)
-    paper.putalpha(whole.getchannel("A"))
-    return paper
+def torn(paper, size):
+    """A small one of the sheet in skin.rs."""
+    teeth = noise(SIZE, 4).crop((0, 0, *size)).load()
+    sheet = ImageOps.fit(paper, size).convert("RGBA")
+    pixels = sheet.load()
+    for x in range(size[0]):
+        for y in range(size[1]):
+            edge = min(x, y, size[0] - 1 - x, size[1] - 1 - y)
+            if edge < 8:
+                light = 0.3 + 0.7 * edge / 8
+                there = 255 * (edge >= teeth[x, y] / 60)
+                pixels[x, y] = (*(int(c * light) for c in pixels[x, y][:3]), there)
+    return sheet
 
 
 def noise(size, seed, blur=0):
@@ -185,7 +190,7 @@ def small(ui, out):
     """The backgrounds to choose from: scaling the large ones each time is slow."""
     # As planks() in skin.rs
     half = Image.open(ui / "skin/dialog_background_01.png").convert("RGB")
-    half = half.crop((155, 124, 870, 704))
+    half = half.crop((155, 125, 870, 703))
     wood = Image.new("RGB", (half.width * 2, half.height))
     wood.paste(half, (0, 0))
     wood.paste(ImageOps.mirror(half), (half.width, 0))
@@ -193,7 +198,7 @@ def small(ui, out):
     for name, back in {"wood": wood, "parchment": wood, **backs}.items():
         back = ImageOps.fit(back, (304, 190))
         if name == "parchment":
-            paper = Image.open(out / "sheet_parchment.png").resize((244, 160), Image.LANCZOS)
+            paper = torn(Image.open(out / "parchment.png"), (244, 160))
             back.paste(paper, (48, 18), paper)
         back.save(out / f"small_{name}.jpg", quality=92)
 
@@ -227,11 +232,10 @@ def main(ui, out):
         tinted_panel(ui, (6, 6, 6), tint).save(out / f"panel_{name}.png")
     for name, (*_, tints) in MATERIALS.items():
         tinted_panel(ui, *tints).save(out / f"panel_{name}.png")
-    torn = parchment(ui)
-    torn.save(out / "panel_parchment.png")
-    sheet(torn).save(out / "sheet_parchment.png")
+    panel = parchment(ui)
+    panel.save(out / "panel_parchment.png")
     # Mirrored by the side, its stains don't grow too large.
-    inner = torn.crop((24, 24, torn.width - 24, torn.height // 2)).convert("RGB")
+    inner = panel.crop((24, 24, panel.width - 24, panel.height // 2)).convert("RGB")
     wide = Image.new("RGB", (inner.width * 2, inner.height))
     wide.paste(inner, (0, 0))
     wide.paste(ImageOps.mirror(inner), (inner.width, 0))

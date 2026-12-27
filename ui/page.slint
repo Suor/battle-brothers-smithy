@@ -1,5 +1,5 @@
 import { Act, Mark, Page, Shot, ShotRow } from "types.slint";
-import { Over, Skin, Tr } from "theme.slint";
+import { Over, Pics, Rim, Skin, Tr } from "theme.slint";
 import {
     Button, Framed, Heading, Link, Phrase, Scroll, SignView, Thumbnail,
 } from "widgets.slint";
@@ -24,6 +24,8 @@ component ShotView inherits Framed {
 component ShotsView inherits VerticalLayout {
     in property <Page> page;
     in property <[ShotRow]> rows;
+    // Narrow rows stand by the right edge.
+    in property <bool> ends;
     callback view(int);
     property <length> gap: 16px;
     alignment: start;
@@ -31,7 +33,7 @@ component ShotsView inherits VerticalLayout {
     for row in root.rows: HorizontalLayout {
         property <length> high: round((root.width - (row.shots.length - 1) * root.gap)
             / row.shape / 1px) * 1px;
-        alignment: start;
+        alignment: root.ends ? end : start;
         spacing: root.gap;
         for i in row.shots: ShotView {
             property <Shot> it: root.page.shots[i];
@@ -46,16 +48,19 @@ component ShotsView inherits VerticalLayout {
 component MarkView inherits HorizontalLayout {
     in property <Mark> mark;
     in property <bool> wraps;
+    // On the boards.
+    in property <bool> over;
     spacing: 9px;
-    SignView { good: root.mark.good; }
+    SignView { good: root.mark.good; over: root.over; }
     if root.mark.id == "": Text {
         text: root.mark.text;
         wrap: root.wraps ? word-wrap : no-wrap;
-        color: Skin.text;
+        color: root.over ? Rim.text : Skin.text;
         vertical-alignment: center;
     }
     if root.mark.id != "": Link {
         text: root.mark.text;
+        color: self.hovered ? (root.over ? Rim.hot : Skin.hot) : root.over ? Rim.title : Skin.new;
         clicked => { Jobs.follow(root.mark.id); }
     }
 }
@@ -80,20 +85,43 @@ component LanguageView inherits HorizontalLayout {
     }
 }
 
+component IconLink inherits HorizontalLayout {
+    in property <image> icon;
+    in property <string> text;
+    callback clicked();
+    spacing: 8px;
+    VerticalLayout {
+        alignment: center;
+        Image {
+            width: 19px;
+            height: 19px;
+            source: root.icon;
+            colorize: link.color;
+        }
+    }
+    link := Link {
+        text: root.text;
+        color: self.hovered ? Rim.hot : Skin.sheeted ? Rim.title : Rim.new;
+        clicked => { root.clicked(); }
+    }
+}
+
 component AboutView inherits HorizontalLayout {
     in property <Page> page;
     callback to-changes();
-    spacing: 24px;
-    AuthorsView { authors: root.page.authors; }
-    if root.page.github != "": Link {
+    spacing: 28px;
+    if root.page.github != "": IconLink {
+        icon: @image-url("icons/github.svg");
         text: "GitHub";
         clicked => { Platform.open-url(root.page.github); }
     }
-    if root.page.nexus != "": Link {
+    if root.page.nexus != "": IconLink {
+        icon: @image-url("icons/nexus.svg");
         text: "Nexus";
         clicked => { Platform.open-url(root.page.nexus); }
     }
-    if root.page.changes.length > 0 && !root.page.news: Link {
+    if root.page.changes.length > 0 && !root.page.news: IconLink {
+        icon: @image-url("icons/changes.svg");
         text: Tr.s("Изменения", "Changes");
         clicked => { root.to-changes(); }
     }
@@ -201,7 +229,6 @@ component PanelView inherits Framed {
                 wraps: true;
             }
         }
-        AuthorsView { authors: root.page.authors; }
         if root.page.github != "": Link {
             text: "GitHub";
             horizontal-alignment: left;
@@ -215,23 +242,51 @@ component PanelView inherits Framed {
     }
 }
 
+component NameView inherits HorizontalLayout {
+    in property <Page> page;
+    in property <length> size;
+    alignment: start;
+    spacing: 14px;
+    if !root.page.art.titled: Heading {
+        text: root.page.name;
+        font-size: root.size;
+        color: Over.bright;
+        wrap: word-wrap;
+    }
+    if !root.page.art.titled: Text {
+        text: root.page.offered;
+        font-size: root.size > 30px ? 21px : 18px;
+        color: Over.dim;
+        vertical-alignment: bottom;
+    }
+}
+
 export component PageView inherits Rectangle {
     in property <Page> page;
     callback view(int);
     public function to-top() { scroll.at = 0; }
     public function key(text: string) -> bool { return scroll.key(text); }
     property <bool> wide: root.width > 900px;
-    // The buttons are, and not under the text.
-    property <bool> beside: root.width > (root.page.held.id != "" ? 1500px
+    // Of the buttons by the side of the name.
+    property <length> taken;
+    // The name is too long for that, and stands above them.
+    property <bool> above: root.wide && !root.paneled && !root.page.art.titled
+        && name.preferred-width + root.taken + 30px > root.room;
+    property <bool> told: root.page.held.text != "" || root.page.news;
+    property <bool> roomy: root.width > (root.page.held.id != "" ? 1500px
         : root.page.act == Act.update ? 1300px : 900px);
     property <length> hero: max(round(scroll.inner / 3.5 / 1px) * 1px,
         title.preferred-height + 24px);
     property <length> bar: 76px;
     property <length> aside: root.wide ? round(root.width * 0.37 / 1px) * 1px : root.room;
-    property <length> room: scroll.inner - 46px;
+    property <length> room: scroll.inner - 2 * root.pad;
+    // From the edges to all that lies there.
+    property <length> pad: 24px;
     // The name is on the banner, and nothing but the version is left to tell.
     property <string> under: !root.page.art.titled ? root.page.original
         : root.page.offered != "" ? Tr.s("Версия ", "Version ") + root.page.offered : "";
+    // Both names are told, the author goes after the second.
+    property <bool> by: !root.page.art.titled && root.page.original != "";
     property <bool> has-text: root.page.blocks.length > 0;
     property <bool> has-changes: root.page.changes.length > 0;
     property <int> asked;
@@ -245,7 +300,7 @@ export component PageView inherits Rectangle {
     property <bool> sided: root.wide && root.has-text && root.has-shots
         && (Skin.layout == "" || Skin.layout == "left");
     property <length> panel: root.paneled ? 330px : 0px;
-    property <length> main: root.room - (root.paneled ? root.panel + 32px : 0px);
+    property <length> main: root.room - (root.paneled ? root.panel + 28px : 0px);
     background: Skin.sheeted ? transparent : Skin.page;
     scroll := Scroll {
         width: root.width;
@@ -263,177 +318,212 @@ export component PageView inherits Rectangle {
                 wide: true;
                 Rectangle {
                     y: parent.height - self.height;
-                    height: max(170px, title.preferred-height + 60px);
+                    height: max(190px, title.preferred-height + 60px);
                     background: @linear-gradient(180deg, #00000000 0%, #000000b8 55%,
                         #000000e8 100%);
                 }
-                title := HorizontalLayout {
+                name := Heading {
+                    visible: false;
+                    text: root.page.name;
+                    font-size: root.wide ? 40px : 30px;
+                }
+                title := VerticalLayout {
                     y: parent.height - self.height;
                     height: self.preferred-height;
-                    padding: 32px;
-                    padding-right: 14px;
+                    padding: root.pad;
                     padding-top: 0;
-                    padding-bottom: 20px;
-                    spacing: 30px;
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: end;
-                        spacing: 4px;
-                        if !root.page.art.titled: HorizontalLayout {
-                            alignment: start;
-                            spacing: 14px;
-                            Heading {
-                                text: root.page.name;
-                                font-size: root.wide ? 40px : 30px;
-                                color: Over.bright;
-                                wrap: word-wrap;
-                            }
-                            Text {
-                                text: root.page.offered;
-                                font-size: root.wide ? 21px : 18px;
-                                color: Over.dim;
-                                vertical-alignment: bottom;
-                            }
-                        }
-                        if root.under != "": Text {
-                            text: root.under;
-                            font-size: 17px;
-                            color: Over.dim;
-                            wrap: word-wrap;
-                        }
-                        Phrase {
-                            text: root.page.summary;
-                            font-size: root.wide ? 21px : 18px;
-                            ink: #ece2cd;
-                        }
-                        if !root.beside && !root.paneled: PageButtons {
-                            alignment: start;
-                            padding-top: 10px;
-                            page: root.page;
-                            huge: root.wide;
-                            wraps: true;
-                        }
-                        if !root.beside && !root.paneled
-                            && (root.page.held.text != "" || root.page.news): LanguageView {
-                            alignment: start;
-                            page: root.page;
-                            to-changes => { root.asked += 1; }
-                        }
-                    }
-                    if root.beside && !root.paneled: VerticalLayout {
-                        alignment: end;
-                        spacing: 8px;
-                        PageButtons {
-                            alignment: end;
-                            page: root.page;
-                            huge: true;
-                        }
-                        if root.page.held.text != "" || root.page.news: LanguageView {
-                            alignment: end;
-                            page: root.page;
-                            to-changes => { root.asked += 1; }
-                        }
-                    }
-                }
-            }
-            if !root.paneled: HorizontalLayout {
-                padding: 16px;
-                padding-left: 32px;
-                padding-right: 14px;
-                spacing: 24px;
-                if root.page.marks.length > 0: FlexboxLayout {
-                    horizontal-stretch: 1;
-                    spacing-horizontal: 28px;
-                    spacing-vertical: 4px;
-                    for m in root.page.marks: MarkView { mark: m; }
-                }
-                if root.page.marks.length == 0: Rectangle { horizontal-stretch: 1; }
-                if root.wide: AboutView {
-                    page: root.page;
-                    to-changes => { root.asked += 1; }
-                }
-            }
-            if !root.wide: HorizontalLayout {
-                alignment: start;
-                padding-left: 32px;
-                padding-bottom: 14px;
-                AboutView {
-                    page: root.page;
-                    to-changes => { root.asked += 1; }
-                }
-            }
-            if root.page.broken != "": VerticalLayout {
-                padding: 32px;
-                padding-right: 14px;
-                padding-top: 22px;
-                padding-bottom: 0;
-                Text {
-                    text: root.page.broken;
-                    font-size: 19px;
-                    color: Skin.danger;
-                    wrap: word-wrap;
-                }
-            }
-            HorizontalLayout {
-                padding: 32px;
-                padding-right: 14px;
-                padding-top: root.paneled ? 32px : 22px;
-                spacing: 32px;
-                VerticalLayout {
-                    width: root.main;
-                    alignment: start;
-                    spacing: 28px;
-                    if root.has-shots && !root.sided: ShotsView {
+                    spacing: 4px;
+                    if root.above: NameView {
                         page: root.page;
-                        rows: root.page.wide-rows;
-                        view(i) => { root.view(i); }
+                        size: name.font-size;
                     }
-                    if root.has-text: HorizontalLayout {
-                        alignment: start;
-                        spacing: 40px;
-                        if root.sided && Skin.layout == "left": ShotsView {
-                            width: root.aside;
+                    HorizontalLayout {
+                        spacing: 30px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: root.above ? start : end;
+                            spacing: 4px;
+                            if !root.above: NameView {
+                                page: root.page;
+                                size: name.font-size;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 6px;
+                                if root.under != "": Text {
+                                    text: root.under;
+                                    font-size: 17px;
+                                    color: Over.dim;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                if root.by && root.page.authors.length > 0: Text {
+                                    text: "by";
+                                    font-size: 17px;
+                                    color: Over.faint;
+                                    vertical-alignment: center;
+                                }
+                                if root.under != "" && !root.by: Rectangle { width: 2px; }
+                                AuthorsView {
+                                    authors: root.page.authors;
+                                    over: true;
+                                }
+                            }
+                            if !root.wide: PageButtons {
+                                alignment: start;
+                                padding-top: 10px;
+                                page: root.page;
+                                wraps: true;
+                            }
+                            if !root.wide && root.told: LanguageView {
+                                alignment: start;
+                                page: root.page;
+                                to-changes => { root.asked += 1; }
+                            }
+                        }
+                        if root.wide && !root.paneled: VerticalLayout {
+                            // A long warning doesn't take the place of the name.
+                            width: buttons.preferred-width;
+                            alignment: end;
+                            spacing: 8px;
+                            buttons := PageButtons {
+                                alignment: end;
+                                page: root.page;
+                                huge: root.roomy;
+                                changed preferred-width => {
+                                    root.taken = self.preferred-width;
+                                }
+                                init => { root.taken = self.preferred-width; }
+                            }
+                            if root.told: LanguageView {
+                                alignment: end;
+                                page: root.page;
+                                to-changes => { root.asked += 1; }
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                if Skin.sheeted: Rectangle {
+                    y: 0;
+                    // Goes on under the torn edge of the sheet.
+                    height: parent.height + 14px;
+                    background: #0000008c;
+                }
+                VerticalLayout {
+                    padding: root.pad;
+                    // Letters have some space of their own.
+                    padding-top: root.pad - 7px;
+                    padding-bottom: root.pad - 9px;
+                    spacing: 8px;
+                    if root.page.summary != "": Phrase {
+                        text: root.page.summary;
+                        font-size: root.wide ? 21px : 18px;
+                        ink: Rim.text;
+                    }
+                    if !root.paneled: HorizontalLayout {
+                        spacing: 24px;
+                        if root.page.marks.length > 0: FlexboxLayout {
+                            horizontal-stretch: 1;
+                            spacing-horizontal: 28px;
+                            spacing-vertical: 4px;
+                            for m in root.page.marks: MarkView {
+                                mark: m;
+                                over: Skin.sheeted;
+                            }
+                        }
+                        if root.page.marks.length == 0: Rectangle { horizontal-stretch: 1; }
+                        if root.wide: AboutView {
                             page: root.page;
-                            rows: root.page.side-rows;
+                            to-changes => { root.asked += 1; }
+                        }
+                    }
+                    if !root.wide: HorizontalLayout {
+                        alignment: start;
+                        AboutView {
+                            page: root.page;
+                            to-changes => { root.asked += 1; }
+                        }
+                    }
+                    if root.page.broken != "": Text {
+                        text: root.page.broken;
+                        font-size: 19px;
+                        color: Skin.sheeted ? Over.danger : Skin.danger;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            Rectangle {
+                if Skin.sheeted: Image {
+                    // Its shadow and teeth are out of the way of the padding.
+                    x: -6px;
+                    y: 0;
+                    width: parent.width + 12px;
+                    height: parent.height;
+                    source: Pics.sheet(round(self.width / 1phx), round(self.height / 1phx));
+                    image-fit: fill;
+                }
+                HorizontalLayout {
+                    padding: root.pad;
+                    spacing: 28px;
+                    VerticalLayout {
+                        width: root.main;
+                        alignment: start;
+                        spacing: 28px;
+                        if root.has-shots && !root.sided: ShotsView {
+                            page: root.page;
+                            rows: root.page.wide-rows;
                             view(i) => { root.view(i); }
                         }
-                        VerticalLayout {
-                            width: root.sided ? root.room - root.aside - 40px
-                                : min(root.main, 860px);
+                        if root.has-text: HorizontalLayout {
                             alignment: start;
-                            spacing: 28px;
-                            Words {
-                                blocks: root.page.blocks;
+                            spacing: 40px;
+                            if root.sided && Skin.layout == "left": ShotsView {
+                                width: root.aside;
+                                page: root.page;
+                                rows: root.page.side-rows;
+                                view(i) => { root.view(i); }
                             }
-                            if root.sided && root.has-changes: ChangesView {
+                            VerticalLayout {
+                                width: root.sided ? root.room - root.aside - 40px
+                                    : min(root.main, 860px);
+                                alignment: start;
+                                spacing: 28px;
+                                Words {
+                                    blocks: root.page.blocks;
+                                }
+                                if root.sided && root.has-changes: ChangesView {
+                                    page: root.page;
+                                    asked: root.asked;
+                                    reveal(y) => { root.reveal(y); }
+                                }
+                            }
+                            if root.sided && Skin.layout == "": ShotsView {
+                                ends: true;
+                                width: root.aside;
+                                page: root.page;
+                                rows: root.page.side-rows;
+                                view(i) => { root.view(i); }
+                            }
+                        }
+                        if !root.sided && root.has-changes: HorizontalLayout {
+                            alignment: start;
+                            ChangesView {
+                                width: min(root.main, 860px);
                                 page: root.page;
                                 asked: root.asked;
                                 reveal(y) => { root.reveal(y); }
                             }
                         }
-                        if root.sided && Skin.layout == "": ShotsView {
-                            width: root.aside;
-                            page: root.page;
-                            rows: root.page.side-rows;
-                            view(i) => { root.view(i); }
-                        }
                     }
-                    if !root.sided && root.has-changes: HorizontalLayout {
+                    if root.paneled: VerticalLayout {
+                        width: root.panel;
                         alignment: start;
-                        ChangesView {
-                            width: min(root.main, 860px);
+                        PanelView {
                             page: root.page;
-                            asked: root.asked;
-                            reveal(y) => { root.reveal(y); }
+                            to-changes => { root.asked += 1; }
                         }
-                    }
-                }
-                if root.paneled: VerticalLayout {
-                    width: root.panel;
-                    alignment: start;
-                    PanelView {
-                        page: root.page;
-                        to-changes => { root.asked += 1; }
                     }
                 }
             }
@@ -460,8 +550,8 @@ export component PageView inherits Rectangle {
             background: Skin.edge;
         }
         HorizontalLayout {
-            padding-left: 32px;
-            padding-right: 14px;
+            padding-left: root.pad;
+            padding-right: root.pad;
             spacing: 24px;
             Heading {
                 horizontal-stretch: 1;
@@ -475,7 +565,7 @@ export component PageView inherits Rectangle {
                 alignment: end;
                 page: root.page;
                 // The name needs the place more.
-                switches: root.beside;
+                switches: root.wide;
             }
         }
     }

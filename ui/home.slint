@@ -1,5 +1,5 @@
 import { Notice, Update } from "types.slint";
-import { Rim, Skin, Tr } from "theme.slint";
+import { Skin, Tr } from "theme.slint";
 import { Button, Framed, Heading, Logo, Scroll, Shadow } from "widgets.slint";
 import { Bar, Jobs } from "mod.slint";
 import { UpdateView } from "updates.slint";
@@ -126,7 +126,7 @@ component SummaryView inherits VerticalLayout {
     for line in root.lines: Text {
         text: line;
         font-size: 18px;
-        color: Rim.text;
+        color: Skin.text;
         horizontal-alignment: root.align;
         overflow: elide;
     }

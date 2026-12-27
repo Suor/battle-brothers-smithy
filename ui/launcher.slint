@@ -128,9 +128,6 @@ export component Launcher inherits Window {
     no-frame: true;
     resize-border-width: root.maximized ? 0px : 6px;
     property <length> top: title-bar.height;
-    // What is above the sheet.
-    property <length> head: root.page-open ? 0px : root.section == "home" ? home.top
-        : root.section == "mods" ? 84px : root.section == "catalog" ? catalog.head : 0px;
     background: Skin.card;
     default-font-family: "FreeUniversal";
     default-font-size: 18px;
@@ -218,11 +215,11 @@ export component Launcher inherits Window {
             play => { root.play(); }
             language(ru) => { root.language(ru); }
         }
-        if Skin.sheeted && !(root.section == "home" && home.quiet && !root.page-open): Image {
+        if Skin.sheeted && !root.page-open: Image {
             x: place.x - 8px;
-            y: place.y + (root.head > 0px ? root.head : -8px);
+            y: place.y - 8px;
             width: place.width + 16px;
-            height: place.y + place.height + 8px - self.y;
+            height: place.height + 16px;
             source: Pics.sheet(round(self.width / 1phx), round(self.height / 1phx));
             image-fit: fill;
         }
@@ -230,7 +227,7 @@ export component Launcher inherits Window {
             // The sheet's edges stay seen.
             property <length> edge: Skin.sheeted ? 14px : 0px;
             x: nav.width + self.edge;
-            y: root.head > 0px ? 0px : self.edge;
+            y: self.edge;
             width: root.width - nav.width - 2 * self.edge;
             height: parent.height - self.y - self.edge;
             if root.section != "home" && !root.page-open && !Skin.sheeted: Rectangle {
@@ -238,6 +235,15 @@ export component Launcher inherits Window {
                 height: root.section == "catalog" ? catalog.head : 84px;
                 background: Skin.shade;
                 Shadow { y: parent.height; }
+            }
+            if Skin.sheeted && !root.page-open && (root.section == "home" ? !home.quiet
+                : root.section == "mods" || root.section == "catalog"): Rectangle {
+                x: 32px;
+                y: (root.section == "home" ? home.top : root.section == "mods" ? 84px
+                    : catalog.head) - 1px;
+                width: parent.width - 64px;
+                height: 1px;
+                background: Skin.edge;
             }
             home := HomeView {
                 visible: root.section == "home" && !root.page-open;
@@ -318,6 +324,10 @@ export component Launcher inherits Window {
                 save => { root.save-settings(); }
             }
             page-view := PageView {
+                x: -place.edge;
+                y: -place.edge;
+                width: parent.width + 2 * place.edge;
+                height: parent.height + 2 * place.edge;
                 visible: root.page-open;
                 page: root.page;
                 view(i) => {
