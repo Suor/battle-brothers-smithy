@@ -76,84 +76,87 @@ export component SettingsView inherits Rectangle {
             height: self.preferred-height;
             alignment: start;
             spacing: Gap.mid;
-            Text {
-                text: Tr.s("Оформление", "Look");
-                color: Skin.text;
-            }
-            FlexboxLayout {
-                alignment: start;
+            if root.dev: VerticalLayout {
                 spacing: Gap.mid;
-                for l in root.looks: LookView {
-                    look: l;
-                    selected: l.id == Skin.id;
-                    clicked => { root.wear(l.id); }
+                Text {
+                    text: Tr.s("Оформление", "Look");
+                    color: Skin.text;
                 }
-            }
-            Text {
-                text: Tr.s("Кнопки", "Buttons");
-                color: Skin.text;
-            }
-            FlexboxLayout {
-                alignment: start;
-                spacing: Gap.mid;
-                for b in root.kinds: VerticalLayout {
-                    Pressable {
-                        width: 152px;
-                        height: 56px;
-                        kind: b.id;
-                        art: b.picture;
-                        art-hovered: b.hovered;
-                        text: b.name;
-                        font-size: Sizes.large;
-                        clicked => { root.pick-buttons(b.id); }
+                FlexboxLayout {
+                    alignment: start;
+                    spacing: Gap.mid;
+                    for l in root.looks: LookView {
+                        look: l;
+                        selected: l.id == Skin.id;
+                        clicked => { root.wear(l.id); }
                     }
-                    Rectangle {
-                        height: 3px;
+                }
+                Text {
+                    text: Tr.s("Кнопки", "Buttons");
+                    color: Skin.text;
+                }
+                FlexboxLayout {
+                    alignment: start;
+                    spacing: Gap.mid;
+                    for b in root.kinds: VerticalLayout {
+                        Pressable {
+                            width: 152px;
+                            height: 56px;
+                            kind: b.id;
+                            art: b.picture;
+                            art-hovered: b.hovered;
+                            text: b.name;
+                            font-size: Sizes.large;
+                            clicked => { root.pick-buttons(b.id); }
+                        }
                         Rectangle {
-                            width: 60px;
-                            background: b.id == Skin.buttons ? Skin.new : transparent;
+                            height: 3px;
+                            Rectangle {
+                                width: 60px;
+                                background: b.id == Skin.buttons ? Skin.new : transparent;
+                            }
                         }
                     }
                 }
-            }
-            Text {
-                text: Tr.s("Выбор порядка и игры в каталоге",
-                    "Choice of the order and the game in the catalog");
-                color: Skin.text;
-            }
-            HorizontalLayout {
-                alignment: start;
-                spacing: Gap.edge;
-                height: 34px;
-                for look in ["", "radio", "buttons"]: Option {
-                    text: look == "radio" ? Tr.s("с кружками", "radio buttons")
-                        : look == "buttons" ? Tr.s("кнопками", "pressed buttons")
-                        : Tr.s("просто слова", "just words");
-                    look: look;
-                    selected: look == Skin.choice;
-                    clicked => { root.pick-choice(look); }
+                Text {
+                    text: Tr.s("Выбор порядка и игры в каталоге",
+                        "Choice of the order and the game in the catalog");
+                    color: Skin.text;
                 }
-            }
-            Text {
-                text: Tr.s("Картинки на странице мода", "Pictures on a mod's page");
-                color: Skin.text;
-            }
-            FlexboxLayout {
-                alignment: start;
-                spacing: Skin.choice == "buttons" ? 0px : Gap.edge;
-                for l in [
-                    { id: "", name: Tr.s("справа", "on the right") },
-                    { id: "left", name: Tr.s("слева", "on the left") },
-                    { id: "strip", name: Tr.s("сверху", "above") },
-                    { id: "panel", name: Tr.s("сверху, кнопки сбоку", "above, buttons aside") },
-                ]: Option {
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: Gap.edge;
                     height: 34px;
-                    text: l.name;
-                    selected: l.id == Skin.layout;
-                    clicked => { root.pick-layout(l.id); }
+                    for look in ["", "radio", "buttons"]: Option {
+                        text: look == "radio" ? Tr.s("с кружками", "radio buttons")
+                            : look == "buttons" ? Tr.s("кнопками", "pressed buttons")
+                            : Tr.s("просто слова", "just words");
+                        look: look;
+                        selected: look == Skin.choice;
+                        clicked => { root.pick-choice(look); }
+                    }
                 }
+                Text {
+                    text: Tr.s("Картинки на странице мода", "Pictures on a mod's page");
+                    color: Skin.text;
+                }
+                FlexboxLayout {
+                    alignment: start;
+                    spacing: Skin.choice == "buttons" ? 0px : Gap.edge;
+                    for l in [
+                        { id: "", name: Tr.s("справа", "on the right") },
+                        { id: "left", name: Tr.s("слева", "on the left") },
+                        { id: "strip", name: Tr.s("сверху", "above") },
+                        { id: "panel", name: Tr.s("сверху, кнопки сбоку", "above, buttons aside") },
+                    ]: Option {
+                        height: 34px;
+                        text: l.name;
+                        selected: l.id == Skin.layout;
+                        clicked => { root.pick-layout(l.id); }
+                    }
+                }
+                Rectangle { height: Gap.small; }
             }
-            Rectangle { height: Gap.small; }
             Text {
                 text: Tr.s("Папка игры. Пусто: искать в Steam и GOG.",
                     "The game's folder. Empty: look for it in Steam and GOG.");

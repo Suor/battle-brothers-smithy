@@ -2,7 +2,7 @@
 import random
 import sys
 from pathlib import Path
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 SIZE = (1600, 1000)
 # The screen, how much of its light stays, and the tint of the panel.
@@ -10,14 +10,6 @@ SCREENS = {
     "banner": ("inventory_background.png", 0.62, (74, 30, 24)),
     "north": ("loading_screen_06.jpg", 0.27, (30, 44, 56)),
     "forest": ("loading_screen_05.jpg", 0.29, (36, 46, 24)),
-}
-
-# Looks of a bare material: the darkest and the lightest of it, and the tint of the panel.
-MATERIALS = {
-    "coal": ((15, 15, 16), (34, 33, 33), ((5, 5, 5), (46, 44, 42))),
-    "leather": ((26, 14, 8), (70, 42, 24), ((8, 4, 2), (72, 46, 28))),
-    "steel": ((28, 31, 35), (56, 61, 67), ((6, 7, 8), (54, 60, 66))),
-    "linen": ((186, 178, 160), (232, 226, 210), ((128, 118, 98), (244, 240, 228))),
 }
 
 BUTTONS = {
@@ -45,10 +37,6 @@ ROWS = {
     "north": ((5, 7, 9), (42, 60, 74)),
     "forest": ((6, 8, 4), (48, 60, 32)),
     "parchment": ((150, 116, 70), (246, 234, 206)),
-    "coal": ((6, 6, 6), (52, 50, 48)),
-    "leather": ((10, 5, 3), (84, 54, 34)),
-    "steel": ((8, 9, 11), (68, 75, 82)),
-    "linen": ((140, 130, 110), (250, 247, 238)),
 }
 
 
@@ -101,7 +89,7 @@ def rows(ui, out):
     for name, (dark, light) in ROWS.items():
         row = ImageOps.colorize(grey, dark, light)
         row.save(out / f"row_{name}.jpg", quality=92)
-        lit = 1.08 if name in ("parchment", "linen") else 1.45
+        lit = 1.08 if name == "parchment" else 1.45
         bright = row.point(lambda v, lit=lit: min(255, int(v * lit)))
         bright.save(out / f"row_{name}_hovered.jpg", quality=92)
         row.paste(bloody, (0, 0), blood)
@@ -143,40 +131,9 @@ def torn(paper, size):
     return sheet
 
 
-def noise(size, seed, blur=0):
-    """Scaled up to the background."""
+def noise(size, seed):
     grey = Image.frombytes("L", size, random.Random(seed).randbytes(size[0] * size[1]))
-    grey = grey.resize(SIZE, Image.BICUBIC).filter(ImageFilter.GaussianBlur(blur))
     return ImageOps.autocontrast(grey, 1)
-
-
-def weave():
-    """Threads over and under each other."""
-    tile = Image.new("L", (6, 6))
-    for x in range(6):
-        for y in range(6):
-            over = (x // 3 + y // 3) % 2
-            tile.putpixel((x, y), (120, 215, 150)[x % 3] if over else (105, 195, 135)[y % 3])
-    whole = Image.new("L", SIZE)
-    for x in range(0, SIZE[0], 6):
-        for y in range(0, SIZE[1], 6):
-            whole.paste(tile, (x, y))
-    return whole
-
-
-def materials(out, stained):
-    """All have some stains of the parchment."""
-    stains = ImageOps.autocontrast(stained.convert("L"), 1)
-    pores = noise(SIZE, 1, 1.6).filter(ImageFilter.EMBOSS)
-    greys = {
-        "coal": stains,
-        "leather": Image.blend(ImageOps.autocontrast(pores, 2), stains, 0.6),
-        "steel": Image.blend(noise((100, 1000), 2, 0.8), stains, 0.35),
-        "linen": Image.blend(Image.blend(weave(), noise((60, 40), 3), 0.2), stains, 0.2),
-    }
-    for name, grey in greys.items():
-        back = ImageOps.colorize(ImageOps.autocontrast(grey, 1), *MATERIALS[name][:2])
-        back.save(out / f"back_{name}.jpg", quality=88)
 
 
 def tinted_panel(ui, dark, light):
@@ -230,17 +187,7 @@ def main(ui, out):
         back = ImageOps.fit(Image.open(ui / "screens" / screen).convert("RGB"), SIZE)
         back.point(lambda v, light=light: int(v * light)).save(out / f"back_{name}.jpg", quality=88)
         tinted_panel(ui, (6, 6, 6), tint).save(out / f"panel_{name}.png")
-    for name, (*_, tints) in MATERIALS.items():
-        tinted_panel(ui, *tints).save(out / f"panel_{name}.png")
-    panel = parchment(ui)
-    panel.save(out / "panel_parchment.png")
-    # Mirrored by the side, its stains don't grow too large.
-    inner = panel.crop((24, 24, panel.width - 24, panel.height // 2)).convert("RGB")
-    wide = Image.new("RGB", (inner.width * 2, inner.height))
-    wide.paste(inner, (0, 0))
-    wide.paste(ImageOps.mirror(inner), (inner.width, 0))
-    stained = ImageOps.fit(wide, SIZE)
-    materials(out, stained)
+    parchment(ui).save(out / "panel_parchment.png")
     small(ui, out)
 
 
