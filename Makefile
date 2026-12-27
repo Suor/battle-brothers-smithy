@@ -11,7 +11,8 @@ SKIN = dialog_background_01 main_menu_logo barber_textbox text_input_300x40_defa
 CACHE = $(HOME)/.cache/bbm-launcher
 JOBS = nice -n 10
 # The launcher tells when it was built
-fast build win7: export BUILT := $(shell date "+%F %H:%M")
+fast build build-win7: export BUILT := $(shell date "+%F %H:%M")
+CRT = -C target-feature=+crt-static
 WIN7 = x86_64-win7-windows-msvc
 
 # The programs lie here
@@ -25,7 +26,8 @@ fast: skin
 	python3 publish.py linux smithy
 
 build: skin
-	$(JOBS) cargo build --release -j 8
+	export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="$(REMAP)" && \
+		$(JOBS) cargo build --release -j 8 --target-dir $(CACHE)/target
 
 test: skin
 	$(JOBS) cargo test -j 8
@@ -48,13 +50,25 @@ catalog:
 	python3 catalog_build/build.py catalog
 
 # For Windows 7 and newer
-win7: skin
+build-win7: skin
 	. ~/vm/win7/env.sh && export CARGO_HOME=~/.cargo && \
-		export CARGO_TARGET_X86_64_WIN7_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static" && \
+		export CARGO_TARGET_X86_64_WIN7_WINDOWS_MSVC_RUSTFLAGS="$(CRT) $(REMAP)" && \
 		$(JOBS) cargo xwin build --release -j 8 -Z build-std=std,panic_abort \
 		--target $(WIN7) --target-dir $(CACHE)/target-win7
+
+win7: build-win7
 	cp $(CACHE)/target-win7/$(WIN7)/release/smithy.exe .
 	python3 publish.py windows smithy.exe
 
+# BBM_CATALOG=https://... make release, with DRY=--dry-run nothing is published.
+# Not by GitHub Actions: skin/ is made of the game's art, which can't be in the repo.
+release: export REMAP = --remap-path-prefix=$(HOME)=/home
+release:
+	python3 release.py check
+	$(MAKE) build
+	$(MAKE) build-win7
+	python3 release.py publish $(DRY) $(CACHE)/target/release/smithy \
+		$(CACHE)/target-win7/$(WIN7)/release/smithy.exe
+
 SHELL = /bin/bash
-.PHONY: run fast build test catalog win7
+.PHONY: run fast build build-win7 test catalog win7 release
