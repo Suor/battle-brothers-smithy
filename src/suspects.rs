@@ -1,6 +1,6 @@
 //! Zips in the game's folder that are there by mistake: extra copies of a mod and packs that mix.
 //! The rules are those of `suspicious` in the service.
-use crate::{game::Zip, plan::Installed, versions::compare};
+use crate::{game::Zip, plan::Installed, versions::{compare, key}};
 use regex_lite::Regex;
 use std::{cell::RefCell, cmp::Ordering, collections::HashMap};
 
@@ -40,10 +40,17 @@ impl Content<'_> {
         (self.zip.name.clone(), self.version().into())
     }
 
-    /// 0.5.0+abc1234 is made after 0.5.0, of two such the zip written last is newer.
-    fn made(&self) -> (bool, u128) {
-        let after = Regex::new(r"\d\+\w").unwrap();
-        (after.is_match(&self.zip.name), self.zip.modified)
+    /// Greater for a zip made later: 0.5.0+2-abc1234 is the 2nd commit after 0.5.0, one with
+    /// uncommitted changes has a time too. When names don't tell, the zip written last is.
+    fn made(&self) -> impl Ord + use<> {
+        let name = &self.zip.name;
+        let build = r"(\d[^+_]*)\+(\d+)-[0-9a-f]{7,}(?:-dirty\.(\d+\.\d+))?";
+        let build = Regex::new(build).unwrap().captures(name).map(|c| {
+            let dirty = c.get(3).map(|d| d.as_str().to_string());
+            (key(&c[1]), c[2].parse::<u32>().ok(), dirty)
+        });
+        let is_after = Regex::new(r"\d\+\w").unwrap().is_match(name);
+        (is_after, build, self.zip.modified)
     }
 
     fn is_within(&self, other: &Self) -> bool {
@@ -209,13 +216,23 @@ mod tests {
             [Suspect::Copies { keep, .. }] => keep.0.clone(),
             other => panic!("{other:?}"),
         };
-        let [plain, old] = [at("mod_a_0.5.0.zip", 9), at("mod_a_0.5.0+aaaa222_TMP.zip", 1)];
-        let new = at("mod_a_0.5.0+ffff111_TMP.zip", 2);
-        assert_eq!(kept(&[plain.clone(), old.clone()]), old.name);
-        assert_eq!(kept(&[old.clone(), plain, new.clone()]), new.name);
-        assert_eq!(kept(&[at("mod_a_TMP.zip", 3), new.clone(), old]), new.name);
-        let mine = [at("mod_a_aaaa222_TMP.zip", 1), at("mod_a_ffff111_TMP.zip", 2)];
-        assert_eq!(kept(&mine), mine[1].name);
+        // From the oldest, though written the other way round.
+        let names = [
+            "mod_a_TMP.zip",
+            "mod_a_0+31-ffff111_TMP.zip",
+            "mod_a_0.5.0+9-ffff111_TMP.zip",
+            "mod_a_0.5.0+10-aaaa222_TMP.zip",
+            "mod_a_0.5.0+10-aaaa222-dirty.20261227.1545_TMP.zip",
+            "mod_a_0.5.0+10-aaaa222-dirty.20261228.0101_TMP.zip",
+            "mod_a_0.5.0+11-0000333_TMP.zip",
+            "mod_a_0.6.0+1-0000444_TMP.zip",
+        ];
+        let zips: Vec<_> = names.iter().zip((1..99).rev()).map(|(n, t)| at(n, t)).collect();
+        for two in zips.windows(2) {
+            assert_eq!(kept(two), two[1].name);
+        }
+        let dated = [at("mod_a_20261227.1545_TMP.zip", 2), at("mod_a_1.zip", 1)];
+        assert_eq!(kept(&dated), dated[0].name);
     }
 
     #[test]
