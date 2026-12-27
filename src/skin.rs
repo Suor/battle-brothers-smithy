@@ -33,11 +33,11 @@ const ART: [(&str, &[u8]); 82] = files![
 ];
 /// Ids and names of the looks; their colors are in theme.slint.
 pub const LOOKS: [(&str, &str, &str); 9] = [
+    ("parchment", "Пергамент", "Parchment"),
     ("wood", "Дерево", "Wood"),
     ("banner", "Знамя", "Banner"),
     ("north", "Север", "North"),
     ("forest", "Чаща", "Forest"),
-    ("parchment", "Пергамент", "Parchment"),
     ("coal", "Уголь", "Coal"),
     ("leather", "Кожа", "Leather"),
     ("steel", "Сталь", "Steel"),
