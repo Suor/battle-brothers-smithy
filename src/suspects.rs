@@ -40,16 +40,14 @@ impl Content<'_> {
         (self.zip.name.clone(), self.version().into())
     }
 
-    /// Greater for a zip made later: 0.5.0+2-abc1234 is the 2nd commit after 0.5.0, one with
-    /// uncommitted changes has a time too. When names don't tell, the one with the newest file
-    /// inside is.
+    /// Greater for a zip made later: 0.5.0+2 is the 2nd commit after 0.5.0, one with uncommitted
+    /// changes is -dirty. When names don't tell, the one with the newest file inside is.
     fn made(&self) -> impl Ord + use<> {
         let name = &self.zip.name;
-        let build = r"(\d[^+_]*)\+(\d+)-[0-9a-f]{7,}(?:-dirty\.(\d+\.\d+))?";
-        let build = Regex::new(build).unwrap().captures(name).map(|c| {
-            let dirty = c.get(3).map(|d| d.as_str().to_string());
-            (key(&c[1]), c[2].parse::<u32>().ok(), dirty)
-        });
+        let build = Regex::new(r"(\d[^+_]*)\+(\d+)(?:-[0-9a-f]{7,})?(-dirty)?").unwrap();
+        let build = build
+            .captures(name)
+            .map(|c| (key(&c[1]), c[2].parse::<u32>().ok(), c.get(3).is_some()));
         let is_after = Regex::new(r"\d\+\w").unwrap().is_match(name);
         (is_after, build, self.zip.packed)
     }
@@ -220,19 +218,18 @@ mod tests {
         // From the oldest, though written the other way round.
         let names = [
             "mod_a_TMP.zip",
-            "mod_a_0+31-ffff111_TMP.zip",
-            "mod_a_0.5.0+9-ffff111_TMP.zip",
+            "mod_a_0+31_TMP.zip",
+            "mod_a_0.5.0+9_TMP.zip",
             "mod_a_0.5.0+10-aaaa222_TMP.zip",
-            "mod_a_0.5.0+10-aaaa222-dirty.20261227.1545_TMP.zip",
-            "mod_a_0.5.0+10-aaaa222-dirty.20261228.0101_TMP.zip",
-            "mod_a_0.5.0+11-0000333_TMP.zip",
-            "mod_a_0.6.0+1-0000444_TMP.zip",
+            "mod_a_0.5.0+10-dirty_TMP.zip",
+            "mod_a_0.5.0+11_TMP.zip",
+            "mod_a_0.6.0+1_TMP.zip",
         ];
         let zips: Vec<_> = names.iter().zip((1..99).rev()).map(|(n, t)| at(n, t)).collect();
         for two in zips.windows(2) {
             assert_eq!(kept(two), two[1].name);
         }
-        let dated = [at("mod_a_20261227.1545_TMP.zip", 2), at("mod_a_1.zip", 1)];
+        let dated = [at("mod_a_0.5.0+9-dirty (1).zip", 2), at("mod_a_0.5.0+9-dirty.zip", 1)];
         assert_eq!(kept(&dated), dated[0].name);
     }
 
