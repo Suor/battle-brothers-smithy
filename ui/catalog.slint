@@ -184,7 +184,7 @@ export component CatalogView inherits Rectangle {
     out property <length> head: root.tall ? tabs.y + tabs.height + Gap.small : Gap.head;
     search := Field {
         x: root.width - Gap.edge - self.width;
-        y: Gap.edge;
+        y: Gap.mid;
         width: min(root.tall ? root.width : 420px,
             root.width - 2 * Gap.edge - (root.tall ? 0px : tabs.preferred-width));
         hint: Tr.s("Найти", "Search") + " (Ctrl+F)";
@@ -193,7 +193,7 @@ export component CatalogView inherits Rectangle {
     }
     tabs := HorizontalLayout {
         x: Gap.edge;
-        y: root.tall ? search.y + search.height + Gap.small : Gap.edge;
+        y: root.tall ? search.y + search.height + Gap.small : Gap.mid;
         height: root.tall ? 40px : 44px;
         alignment: start;
         padding-right: Gap.edge;

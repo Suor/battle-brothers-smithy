@@ -166,7 +166,7 @@ export component ModsView inherits Rectangle {
     public function key(text: string) -> bool { return scroll.key(text); }
     HorizontalLayout {
         x: Gap.edge;
-        y: Gap.edge;
+        y: Gap.mid;
         // To where the buttons in the rows end.
         width: scroll.x + scroll.inner - Gap.small - self.x;
         height: 44px;
