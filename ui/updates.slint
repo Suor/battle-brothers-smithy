@@ -58,9 +58,11 @@ export component UpdateView inherits Framed {
             color: Skin.dim;
         }
         if root.update.changes.length > 0: Words {
+            plain: true;
             blocks: root.update.changes;
         }
         if root.open && root.update.more.length > 0: Words {
+            plain: true;
             blocks: root.update.more;
         }
         if root.update.more.length > 0: HorizontalLayout {

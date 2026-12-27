@@ -168,11 +168,12 @@ fn art(m: &Mod) -> Art {
 }
 
 /// Changes of the versions above `from`, of the last one when only our build is newer.
-fn changes(m: &Mod, from: &str, ru: bool) -> Vec<Block> {
-    let newer = |v: &str| compare(v, from) == Some(Ordering::Greater);
-    let mut found: Vec<_> = m.changes(ru).filter(|(v, _)| newer(v)).collect();
-    if found.is_empty() && !newer(&m.release.version) {
-        found.extend(m.changes(ru).next());
+fn changes(m: &Mod, from: &str, to: &str, ru: bool) -> Vec<Block> {
+    let is = |a: &str, b: &str, order| compare(a, b) == Some(order);
+    let comes = |v: &str| is(v, from, Ordering::Greater) && !is(v, to, Ordering::Greater);
+    let mut found: Vec<_> = m.changes(ru).filter(|(v, _)| comes(v)).collect();
+    if found.is_empty() && !is(to, from, Ordering::Greater) {
+        found.extend(m.changes(ru).find(|(v, _)| is(v, to, Ordering::Equal)));
     }
     let is_one = found.len() == 1;
     let of_version = |(version, lines): &(String, Vec<String>)| {
@@ -197,7 +198,7 @@ fn history(m: &Mod, there: Option<&str>, ru: bool) -> Vec<Block> {
 }
 
 fn plain(kind: &str, text: &str) -> Block {
-    Block { kind: kind.into(), text: StyledText::from_plain_text(text) }
+    Block { kind: kind.into(), text: StyledText::from_plain_text(text), plain: text.into() }
 }
 
 fn change_lines(lines: &[String]) -> impl Iterator<Item = Block> {
@@ -1396,17 +1397,18 @@ impl State {
             let from = self.installed.version(&m.id).unwrap_or_default();
             let to = self.offered(m);
             let versions = match *from == to.version {
-                true => self.told(&m.id, to),
+                true => {
+                    format!("{}, {}", self.told(&m.id, to), self.say("новая сборка", "a new build"))
+                }
                 false => format!("{} → {}", self.told_there(&m.id), self.told(&m.id, to)),
             };
-            let mut changes = changes(m, from, ru);
+            let mut changes = changes(m, from, &to.version, ru);
             if changes.is_empty() {
                 let none = self.say(
                     "Что изменилось, автор не написал.",
                     "The author doesn't tell what has changed.",
                 );
-                let text = StyledText::from_plain_text(none);
-                changes.push(Block { kind: "p".into(), text });
+                changes.push(plain("p", none));
             }
             // A line or two aren't worth folding.
             let shown = if changes.len() > CHANGES + 2 { CHANGES } else { changes.len() };
@@ -1672,11 +1674,9 @@ impl State {
             blocks: model(m.description(ru).iter().map(|b| Block {
                 kind: b.kind.as_str().into(),
                 text: styled(b),
+                plain: "".into(),
             })),
             changes: model(history(m, there, ru)),
-            news: there.is_some_and(|there| {
-                m.changes(ru).any(|(v, _)| compare(v, there) == Some(Ordering::Greater))
-            }),
             shots: model(shots),
             side_rows: model(shot_rows(&shapes, Shots::Column)),
             wide_rows: model(shot_rows(&shapes, wide)),
@@ -1868,12 +1868,14 @@ mod tests {
             all.iter().map(|(k, t)| (k.to_string(), StyledText::from_plain_text(t))).collect()
         };
         let two = [("h", "3.0"), ("li", "Third"), ("h", "2.0"), ("li", "Second")];
-        assert_eq!(texts(&changes(m, "1.0", false)), expected(&two));
+        assert_eq!(texts(&changes(m, "1.0", "3.0", false)), expected(&two));
         let ru = [("h", "3.0"), ("li", "Third"), ("h", "2.0"), ("li", "Второе")];
-        assert_eq!(texts(&changes(m, "1.0", true)), expected(&ru));
-        assert_eq!(texts(&changes(m, "2.0", false)), expected(&[("li", "Third")]));
+        assert_eq!(texts(&changes(m, "1.0", "3.0", true)), expected(&ru));
+        assert_eq!(texts(&changes(m, "2.0", "3.0", false)), expected(&[("li", "Third")]));
         // Only our build of it is newer.
-        assert_eq!(texts(&changes(m, "3.0", false)), expected(&[("li", "Third")]));
+        assert_eq!(texts(&changes(m, "3.0", "3.0", false)), expected(&[("li", "Third")]));
+        assert_eq!(texts(&changes(m, "2.0", "2.0", false)), expected(&[("li", "Second")]));
+        assert_eq!(texts(&changes(m, "1.0", "2.0", false)), expected(&[("li", "Second")]));
         let all = [
             ("h", "3.0"),
             ("li", "Third"),

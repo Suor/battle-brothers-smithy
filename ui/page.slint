@@ -65,24 +65,13 @@ component MarkView inherits HorizontalLayout {
     }
 }
 
-// In which language it is there, and the way to what is new.
-component LanguageView inherits HorizontalLayout {
+// In which language it is there.
+component LanguageView inherits Text {
     in property <Page> page;
-    callback to-changes();
-    spacing: Gap.mid;
-    if root.page.held.text != "": Text {
-        text: root.page.held.text;
-        font-size: Sizes.text;
-        color: Over.warn;
-        wrap: word-wrap;
-    }
-    if root.page.news: Link {
-        text: Tr.s("Что изменилось", "What has changed");
-        font-size: Sizes.text;
-        color: self.hovered ? Over.bright : Over.title;
-        vertical-alignment: top;
-        clicked => { root.to-changes(); }
-    }
+    text: root.page.held.text;
+    font-size: Sizes.text;
+    color: Over.warn;
+    wrap: word-wrap;
 }
 
 component IconLink inherits HorizontalLayout {
@@ -120,7 +109,7 @@ component AboutView inherits HorizontalLayout {
         text: "Nexus";
         clicked => { Platform.open-url(root.page.nexus); }
     }
-    if root.page.changes.length > 0 && !root.page.news: IconLink {
+    if root.page.changes.length > 0: IconLink {
         icon: @image-url("icons/changes.svg");
         text: Tr.s("Изменения", "Changes");
         clicked => { root.to-changes(); }
@@ -173,6 +162,7 @@ component PageButtons inherits FlexboxLayout {
         index: root.page.index;
         act: root.page.act;
         version: root.page.version;
+        to: root.page.offered;
         large: true;
         huge: root.huge;
     }
@@ -194,6 +184,7 @@ component PanelView inherits Framed {
                 index: root.page.index;
                 act: root.page.act;
                 version: root.page.version;
+                to: root.page.offered;
                 large: true;
             }
         }
@@ -210,8 +201,7 @@ component PanelView inherits Framed {
             wrap: word-wrap;
         }
         if root.page.changes.length > 0: Link {
-            text: root.page.news ? Tr.s("Что изменилось", "What has changed")
-                : Tr.s("Изменения", "Changes");
+            text: Tr.s("Изменения", "Changes");
             horizontal-alignment: left;
             clicked => { root.to-changes(); }
         }
@@ -254,7 +244,7 @@ component NameView inherits HorizontalLayout {
         wrap: word-wrap;
     }
     if !root.page.art.titled: Text {
-        text: root.page.offered;
+        text: root.page.act == Act.update ? "" : root.page.offered;
         font-size: root.size > Sizes.heading ? Sizes.large : Sizes.text;
         color: Over.dim;
         vertical-alignment: bottom;
@@ -272,7 +262,9 @@ export component PageView inherits Rectangle {
     // The name is too long for that, and stands above them.
     property <bool> above: root.wide && !root.paneled && !root.page.art.titled
         && name.preferred-width + root.taken + 30px > root.room;
-    property <bool> told: root.page.held.text != "" || root.page.news;
+    property <bool> told: root.page.held.text != "";
+    // An update tells its version itself.
+    property <string> offered: root.page.act == Act.update ? "" : root.page.offered;
     property <bool> roomy: root.width > (root.page.held.id != "" ? 1500px
         : root.page.act == Act.update ? 1300px : 900px);
     property <length> hero: max(round(scroll.inner / 3.5 / 1px) * 1px,
@@ -282,7 +274,7 @@ export component PageView inherits Rectangle {
     property <length> room: scroll.inner - 2 * Gap.edge;
     // The name is on the banner, and nothing but the version is left to tell.
     property <string> under: !root.page.art.titled ? root.page.original
-        : root.page.offered != "" ? Tr.s("Версия ", "Version ") + root.page.offered : "";
+        : root.offered != "" ? Tr.s("Версия ", "Version ") + root.offered : "";
     // Both names are told, the author goes after the second.
     property <bool> by: !root.page.art.titled && root.page.original != "";
     property <bool> has-text: root.page.blocks.length > 0;
@@ -374,9 +366,7 @@ export component PageView inherits Rectangle {
                                 wraps: true;
                             }
                             if !root.wide && root.told: LanguageView {
-                                alignment: start;
                                 page: root.page;
-                                to-changes => { root.asked += 1; }
                             }
                         }
                         if root.wide && !root.paneled: VerticalLayout {
@@ -394,9 +384,8 @@ export component PageView inherits Rectangle {
                                 init => { root.taken = self.preferred-width; }
                             }
                             if root.told: LanguageView {
-                                alignment: end;
+                                horizontal-alignment: right;
                                 page: root.page;
-                                to-changes => { root.asked += 1; }
                             }
                         }
                     }

@@ -116,6 +116,8 @@ export component ActView inherits HorizontalLayout {
     in property <int> index;
     in property <Act> act;
     in property <string> version;
+    // The one it is updated to, where nothing else tells it.
+    in property <string> to;
     in property <bool> large;
     in property <bool> huge;
     alignment: end;
@@ -135,8 +137,9 @@ export component ActView inherits HorizontalLayout {
             large: root.large;
             huge: root.huge;
             text: root.act == Act.install ? Tr.s("Поставить", "Install")
-                : root.act == Act.update ? Tr.s("Обновить", "Update")
-                : Tr.s("Починить", "Repair");
+                : root.act == Act.repair ? Tr.s("Починить", "Repair")
+                : root.to == "" ? Tr.s("Обновить", "Update")
+                : Tr.s("Обновить до ", "Update to ") + root.to;
             clicked => { Jobs.install(root.index); }
         }
     }
@@ -197,6 +200,8 @@ export component ArtView inherits Rectangle {
 
 export component Words inherits VerticalLayout {
     in property <[Block]> blocks;
+    // What they are in is pressed as a whole: a styled text would take the mouse from it.
+    in property <bool> plain;
     spacing: Gap.small;
     alignment: start;
     for b in root.blocks: HorizontalLayout {
@@ -207,7 +212,15 @@ export component Words inherits VerticalLayout {
             color: Skin.dim;
             vertical-alignment: TextVerticalAlignment.top;
         }
-        StyledText {
+        if root.plain: Text {
+            text: b.plain;
+            color: b.kind == "h" ? Skin.title : Skin.text;
+            font-family: b.kind == "h" ? Skin.title-font : "";
+            font-size: b.kind == "h" ? Sizes.title : Sizes.large;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+        if !root.plain: StyledText {
             text: b.text;
             default-color: b.kind == "h" ? Skin.title : Skin.text;
             default-font-family: b.kind == "h" ? Skin.title-font : "";
