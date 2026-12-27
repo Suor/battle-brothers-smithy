@@ -1,5 +1,5 @@
 import { Shot } from "types.slint";
-import { Over, Skin } from "theme.slint";
+import { Gap, Over, Skin } from "theme.slint";
 import { Picture } from "widgets.slint";
 
 // Pictures over the whole window: arrows step, a wheel zooms, a drag pans, Esc or a click closes.
@@ -12,11 +12,11 @@ export component Viewer inherits Rectangle {
     property <float> zoom;
     property <length> pan-x;
     property <length> pan-y;
-    property <float> fit: min(1, (root.width - 48px) / (root.shot.width * 1phx),
-        (root.height - 48px) / (root.shot.height * 1phx));
+    property <float> fit: min(1, (root.width - 2 * Gap.edge) / (root.shot.width * 1phx),
+        (root.height - 2 * Gap.edge) / (root.shot.height * 1phx));
     property <float> scale: root.zoom == 0 ? root.fit : root.zoom;
 
-    background: #000000e0;
+    background: Over.night;
     function reset() {
         root.zoom = 0;
         root.pan-x = 0;
@@ -94,10 +94,10 @@ export component Viewer inherits Rectangle {
         file: root.shot.file;
     }
     for side in root.shots.length > 1 ? [0, 1] : []: Rectangle {
-        x: side == 0 ? 8px : root.width - self.width - 8px;
+        x: side == 0 ? Gap.small : root.width - self.width - Gap.small;
         width: 44px;
         height: 64px;
-        background: arrow.has-hover ? #000000c0 : #00000080;
+        background: arrow.has-hover ? Over.shade : Over.veil;
         border-radius: 4px;
         Image {
             source: side == 0 ? Skin.left : Skin.right;
@@ -108,8 +108,8 @@ export component Viewer inherits Rectangle {
         }
     }
     Text {
-        x: root.width - self.width - 16px;
-        y: 12px;
+        x: root.width - self.width - Gap.mid;
+        y: Gap.mid;
         color: Over.dim;
         text: (round(root.scale * 100) == 100 ? "" : round(root.scale * 100) + " %")
             + (root.shots.length > 1 ? "   " + (root.at + 1) + " / " + root.shots.length : "");

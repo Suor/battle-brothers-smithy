@@ -1,5 +1,5 @@
 import { Act, Owned } from "types.slint";
-import { Skin, Tr } from "theme.slint";
+import { Gap, Sizes, Skin, Tr } from "theme.slint";
 import { Button, Field, Link, Scroll } from "widgets.slint";
 import { ActView, ArtView, Jobs } from "mod.slint";
 
@@ -25,8 +25,8 @@ component OwnedView inherits Rectangle {
         clicked => { Jobs.open(root.mod.index); }
     }
     HorizontalLayout {
-        padding: 6px;
-        spacing: 16px;
+        padding: Gap.small;
+        spacing: Gap.mid;
         // With two buttons the name needs its place.
         if root.mod.index >= 0 && !(root.width < 700px && root.both): ArtView {
             width: 100px;
@@ -38,34 +38,34 @@ component OwnedView inherits Rectangle {
             Text {
                 text: root.mod.name;
                 font-family: root.mod.index >= 0 ? Skin.title-font : "";
-                font-size: 18px;
+                font-size: Sizes.text;
                 color: Skin.text;
                 overflow: elide;
             }
             if root.mod.note != "" || root.mod.trouble != ""
                 || (root.narrow && root.mod.version != ""): HorizontalLayout {
-                spacing: 10px;
+                spacing: Gap.small;
                 if root.narrow && root.mod.version != "": Text {
                     text: root.mod.version;
-                    font-size: 15px;
+                    font-size: Sizes.note;
                     color: Skin.dim;
                 }
                 if root.narrow && root.mod.newer != "" && !root.busy: Text {
                     text: root.mod.newer;
-                    font-size: 15px;
+                    font-size: Sizes.note;
                     color: root.mod.costly ? Skin.danger : Skin.new;
                 }
                 if root.mod.note != "" && root.mod.trouble == "": Text {
                     horizontal-stretch: 1;
                     text: root.mod.note;
-                    font-size: 15px;
+                    font-size: Sizes.note;
                     color: root.mod.warns ? Skin.warn : Skin.dim;
                     overflow: elide;
                 }
                 if root.mod.trouble != "": Text {
                     horizontal-stretch: 1;
                     text: root.mod.trouble;
-                    font-size: 16px;
+                    font-size: Sizes.note;
                     color: Skin.danger;
                     overflow: elide;
                 }
@@ -165,11 +165,11 @@ export component ModsView inherits Rectangle {
     public function find() { search.take(); }
     public function key(text: string) -> bool { return scroll.key(text); }
     HorizontalLayout {
-        x: 32px;
-        y: 20px;
-        width: root.width - 64px;
+        x: Gap.edge;
+        y: Gap.edge;
+        width: root.width - 2 * Gap.edge;
         height: 44px;
-        spacing: root.narrow ? 12px : 20px;
+        spacing: Gap.mid;
         // What the field at its widest leaves.
         Rectangle { horizontal-stretch: 0.001; }
         if root.switch-all != "": Button {
@@ -194,18 +194,18 @@ export component ModsView inherits Rectangle {
         }
     }
     Image {
-        x: 32px;
-        y: 84px;
-        width: root.width - 64px;
-        height: root.height - 84px - 20px;
+        x: Gap.edge;
+        y: Gap.head;
+        width: root.width - 2 * Gap.edge;
+        height: root.height - self.y - Gap.edge;
         visible: !Skin.sheeted;
         source: Skin.panel;
     }
     scroll := Scroll {
-        x: Skin.sheeted ? 32px : 46px;
-        y: 98px;
+        x: Gap.edge + (Skin.sheeted ? 0px : Gap.mid);
+        y: Gap.head + Gap.mid;
         width: root.width - 2 * self.x;
-        height: root.height - 98px - 34px;
+        height: root.height - self.y - Gap.edge - Gap.mid;
         content: body.preferred-height;
         body := VerticalLayout {
             y: 0;
@@ -240,12 +240,12 @@ export component ModsView inherits Rectangle {
     if root.nothing != "": VerticalLayout {
         width: root.width - 120px;
         height: self.preferred-height;
-        spacing: 16px;
+        spacing: Gap.mid;
         Text {
             horizontal-alignment: center;
             wrap: word-wrap;
             text: root.nothing;
-            font-size: 20px;
+            font-size: Sizes.large;
             color: Skin.dim;
         }
         if root.way != "": HorizontalLayout {

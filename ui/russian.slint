@@ -1,5 +1,5 @@
 import { Act, Part } from "types.slint";
-import { Skin, Tr } from "theme.slint";
+import { Gap, Sizes, Skin, Tr } from "theme.slint";
 import { Button, Framed, Scroll } from "widgets.slint";
 import { Jobs, ProgressView } from "mod.slint";
 
@@ -9,16 +9,16 @@ export component PartView inherits Framed {
     property <bool> busy: root.part.act == Act.busy || root.part.act == Act.waits;
     alarm: root.part.bad;
     HorizontalLayout {
-        padding: 22px;
-        spacing: 24px;
+        padding: Gap.edge;
+        spacing: Gap.edge;
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 5px;
+            spacing: Gap.tiny;
             Text {
                 text: root.part.name;
                 font-family: Skin.title-font;
-                font-size: 22px;
+                font-size: Sizes.title;
                 color: Skin.bright;
             }
             Text {
@@ -65,8 +65,8 @@ export component RussianView inherits Rectangle {
     callback answer(string);
     public function key(text: string) -> bool { return scroll.key(text); }
     scroll := Scroll {
-        x: 32px;
-        width: root.width - 46px;
+        x: Gap.edge;
+        width: root.width - 2 * Gap.edge + Gap.bar;
         height: root.height;
         content: body.preferred-height;
         body := VerticalLayout {
@@ -74,9 +74,10 @@ export component RussianView inherits Rectangle {
             width: scroll.inner;
             height: self.preferred-height;
             alignment: start;
-            spacing: 14px;
-            padding-top: 27px;
-            padding-bottom: 18px;
+            spacing: Gap.mid;
+            // Letters have some space of their own.
+            padding-top: Gap.edge - 5px;
+            padding-bottom: Gap.mid;
             Text {
                 text: root.told;
                 color: Skin.text;

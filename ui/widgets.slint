@@ -1,4 +1,4 @@
-import { Over, Pics, Rim, Skin, Tr } from "theme.slint";
+import { Gap, Over, Pics, Rim, Sizes, Skin, Tr } from "theme.slint";
 
 export component Thumbnail inherits Image {
     in property <string> file;
@@ -30,7 +30,7 @@ export component Framed inherits Rectangle {
 // Under what goes over the rest.
 export component Shadow inherits Rectangle {
     height: 10px;
-    background: @linear-gradient(180deg, #00000070 0%, #00000000 100%);
+    background: @linear-gradient(180deg, Over.veil 0%, transparent 100%);
 }
 
 // By its height.
@@ -55,7 +55,7 @@ export component SignView inherits Rectangle {
     }
     if !root.good: Text {
         text: "×";
-        font-size: 24px;
+        font-size: Sizes.title;
         color: root.over ? Over.danger : Skin.danger;
     }
 }
@@ -67,7 +67,7 @@ export component Pressable inherits Rectangle {
     in property <string> kind: Skin.buttons;
     in property <bool> selected;
     in property <string> text;
-    in property <length> font-size: 18px;
+    in property <length> font-size: Sizes.text;
     in property <string> font-family;
     callback clicked <=> area.clicked;
     out property <length> label-width: label.preferred-width;
@@ -79,15 +79,15 @@ export component Pressable inherits Rectangle {
     if root.kind == "plain": Rectangle {
         border-radius: 4px;
         border-width: 1px;
-        border-color: root.selected || area.has-hover ? Over.bright : #a98a4e;
-        background: root.selected || area.has-hover ? #4a3714e8 : #17110bd8;
+        border-color: root.selected || area.has-hover ? Over.bright : Over.faint;
+        background: root.selected || area.has-hover ? Over.lit : Over.shade;
     }
     label := Text {
         text: root.text;
         // Letters stand low in the line of either font.
         y: (root.height - self.height) / 2 + (area.pressed ? 1px : 0px)
             - root.font-size * (root.font-family == "" ? 0.05 : 0.07);
-        color: root.selected ? #fff3d6 : area.has-hover ? #ffffff : Over.text;
+        color: root.selected ? Over.chosen : area.has-hover ? Over.hot : Over.text;
         overflow: elide;
         font-size: root.font-size;
         font-family: root.font-family;
@@ -103,7 +103,7 @@ export component Button inherits Pressable {
     art-hovered: Skin.button-hovered;
     in property <bool> large;
     in property <bool> huge;
-    font-size: root.huge ? 30px : root.large ? 23px : 18px;
+    font-size: root.huge ? Sizes.heading : root.large ? Sizes.title : Sizes.text;
     width: root.label-width + (root.huge ? 88px : root.large ? 64px : 32px);
     height: root.huge ? 62px : root.large ? 44px : 32px;
 }
@@ -112,7 +112,7 @@ export component Scroll inherits Rectangle {
     in property <length> content;
     in-out property <length> at <=> flick.content-y;
     in property <bool> enabled: true;
-    out property <length> inner: self.width - 18px;
+    out property <length> inner: self.width - Gap.bar;
     property <length> hidden: max(0px, root.content - root.height);
     public function to(place: length) { root.at = clamp(-place, -root.hidden, 0px); }
     function by(length: length) { root.at = clamp(root.at - length, -root.hidden, 0px); }
@@ -178,7 +178,7 @@ export component Scroll inherits Rectangle {
 
 export component Heading inherits Text {
     font-family: Skin.title-font;
-    font-size: 23px;
+    font-size: Sizes.title;
     color: Skin.title;
 }
 
@@ -208,8 +208,9 @@ export component Option inherits Rectangle {
     callback clicked <=> area.clicked;
     property <bool> button: root.look == "buttons";
     property <bool> down: root.selected || area.pressed;
-    property <length> before: root.button ? 14px : root.look == "radio" ? 27px : 0px;
-    width: root.before + word.preferred-width + (root.button ? 14px : 0px);
+    property <length> before: root.button ? Gap.mid
+        : root.look == "radio" ? Sizes.icon + Gap.small : 0px;
+    width: root.before + word.preferred-width + (root.button ? Gap.mid : 0px);
     if root.button: Image {
         width: 100%;
         height: 32px;
@@ -218,11 +219,11 @@ export component Option inherits Rectangle {
     }
     if root.look == "radio": Rectangle {
         x: 0;
-        width: 20px;
-        height: 20px;
+        width: Sizes.icon;
+        height: Sizes.icon;
         border-width: 1px;
         border-color: root.selected || area.has-hover ? Skin.title : Skin.dim;
-        border-radius: 10px;
+        border-radius: self.width / 2;
         background: Skin.trough;
         if root.selected: Rectangle {
             width: 10px;
@@ -238,9 +239,9 @@ export component Option inherits Rectangle {
         height: 100%;
         horizontal-alignment: root.button ? center : left;
         text: root.text;
-        color: root.button ? (root.down ? Over.bright : area.has-hover ? #ffffff : Over.text)
+        color: root.button ? (root.down ? Over.bright : area.has-hover ? Over.hot : Over.text)
             : root.selected ? Skin.new : area.has-hover ? Skin.hot : Skin.dim;
-        font-size: 17px;
+        font-size: Sizes.text;
         selected: root.selected;
     }
     area := TouchArea {
@@ -257,13 +258,13 @@ export component Count inherits Rectangle {
     widest := Text {
         visible: false;
         text: root.title + ": 000";
-        font-size: 17px;
+        font-size: Sizes.text;
     }
     Text {
         x: 0;
         height: 100%;
         text: root.title + ": " + root.number;
-        font-size: 17px;
+        font-size: Sizes.text;
         color: root.ink;
         vertical-alignment: center;
     }
@@ -274,14 +275,14 @@ export component Check inherits Rectangle {
     in property <string> title;
     in property <int> number;
     callback clicked <=> area.clicked;
-    width: count.width + 29px;
+    width: count.width + Sizes.icon + Gap.small;
     area := TouchArea {
         mouse-cursor: pointer;
     }
     Rectangle {
         x: 0;
-        width: 20px;
-        height: 20px;
+        width: Sizes.icon;
+        height: Sizes.icon;
         border-width: 1px;
         border-color: root.checked || area.has-hover ? Skin.title : Skin.dim;
         border-radius: 3px;
@@ -295,7 +296,7 @@ export component Check inherits Rectangle {
         }
     }
     count := Count {
-        x: 29px;
+        x: Sizes.icon + Gap.small;
         height: 100%;
         title: root.title;
         number: root.number;
@@ -327,14 +328,14 @@ export component Field inherits Rectangle {
         source: input.has-focus ? Skin.input-selected : Skin.input;
     }
     Text {
-        x: 14px;
+        x: Gap.mid;
         visible: input.text == "";
         text: root.hint;
         color: Over.dim;
     }
     Rectangle {
-        x: 14px;
-        width: parent.width - 28px - (cross.visible ? 24px : 0px);
+        x: Gap.mid;
+        width: parent.width - 2 * Gap.mid - (cross.visible ? Gap.edge : 0px);
         clip: true;
         input := TextInput {
             property <length> shift;
@@ -343,8 +344,8 @@ export component Field inherits Rectangle {
             height: 100%;
             vertical-alignment: center;
             color: Over.text;
-            selection-background-color: #7a5520;
-            selection-foreground-color: #ffffff;
+            selection-background-color: Over.pick;
+            selection-foreground-color: Over.hot;
             text-cursor-width: 1px;
             single-line: true;
             changed has-focus => {
@@ -395,7 +396,7 @@ export component Field inherits Rectangle {
         visible: input.text != "";
         Text {
             text: "×";
-            font-size: 24px;
+            font-size: Sizes.title;
             color: wipe.has-hover ? Over.bright : Over.dim;
         }
         wipe := TouchArea {
@@ -413,11 +414,11 @@ export component Dialog inherits Rectangle {
     in property <string> title;
     in property <length> content;
     // Of the place for children, whose parent is not it but the whole dialog.
-    out property <length> inner-width: box.width - 48px;
-    out property <length> inner-height: box.height - 76px;
+    out property <length> inner-width: box.width - 2 * Gap.edge;
+    out property <length> inner-height: box.height - 60px - Gap.edge;
     callback escaped();
     public function take() { keys.focus(); }
-    background: #000000b0;
+    background: Over.shade;
     TouchArea { }
     keys := FocusScope {
         key-pressed(e) => {
@@ -425,8 +426,8 @@ export component Dialog inherits Rectangle {
             return accept;
         }
         box := Rectangle {
-            width: min(760px, root.width - 40px);
-            height: min(root.content + 76px, root.height - 40px);
+            width: min(760px, root.width - 2 * Gap.edge);
+            height: min(root.content + 60px + Gap.edge, root.height - 2 * Gap.edge);
             background: Skin.light ? transparent : Skin.card;
             Image {
                 width: 100%;
@@ -434,17 +435,17 @@ export component Dialog inherits Rectangle {
                 source: Skin.panel;
             }
             Text {
-                x: 24px;
-                y: 18px;
-                width: parent.width - 48px;
+                x: Gap.edge;
+                y: Gap.mid;
+                width: parent.width - 2 * Gap.edge;
                 text: root.title;
                 font-family: Skin.title-font;
-                font-size: 22px;
+                font-size: Sizes.title;
                 color: Skin.title;
                 overflow: elide;
             }
             Rectangle {
-                x: 24px;
+                x: Gap.edge;
                 y: 60px;
                 width: root.inner-width;
                 height: root.inner-height;

@@ -1,5 +1,5 @@
 import { Act, Card, Row, Tab } from "types.slint";
-import { Over, Pics, Skin, Tr } from "theme.slint";
+import { Gap, Over, Pics, Sizes, Skin, Tr } from "theme.slint";
 import {
     Button, Check, Count, Field, Framed, Link, Option, Phrase, Scroll, SignView,
 } from "widgets.slint";
@@ -14,33 +14,34 @@ component CardView inherits Framed {
         clicked => { Jobs.open(root.card.index); }
     }
     VerticalLayout {
-        padding: 5px;
+        padding: Gap.frame;
         ArtView {
             height: root.banner;
             art: root.card.art;
             Rectangle {
                 y: parent.height - self.height;
                 height: title.preferred-height + (root.card.art.titled ? 12px : 40px);
-                background: @linear-gradient(180deg, #00000000 0%, #000000c8 50%, #000000e0 100%);
+                background: @linear-gradient(180deg, transparent 0%, Over.shade 50%,
+                    Over.night 100%);
             }
             if root.card.mark != "": Rectangle {
-                x: parent.width - self.width - 9px;
-                y: 9px;
+                x: parent.width - self.width - Gap.small;
+                y: Gap.small;
                 width: said.preferred-width;
                 height: 28px;
                 border-radius: 4px;
-                background: #000000b8;
+                background: Over.shade;
                 said := HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 10px;
-                    spacing: 7px;
+                    padding-left: Gap.small;
+                    padding-right: Gap.small;
+                    spacing: Gap.small;
                     if root.card.mark-kind != "unknown": SignView {
                         good: root.card.mark-kind == "good";
                         over: true;
                     }
                     Text {
                         text: root.card.mark;
-                        font-size: 15px;
+                        font-size: Sizes.note;
                         color: root.card.mark-kind == "unknown" ? Over.dim : Over.text;
                         vertical-alignment: center;
                     }
@@ -49,31 +50,31 @@ component CardView inherits Framed {
             title := HorizontalLayout {
                 y: parent.height - self.height;
                 height: self.preferred-height;
-                padding-left: 15px;
-                padding-right: 9px;
-                padding-bottom: 7px;
-                spacing: 12px;
+                padding-left: Gap.mid;
+                padding-right: Gap.small;
+                padding-bottom: Gap.small;
+                spacing: Gap.mid;
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: end;
                     if !root.card.art.titled: Text {
                         text: root.card.name;
                         font-family: Skin.title-font;
-                        font-size: 22px;
+                        font-size: Sizes.title;
                         color: Over.bright;
                         wrap: word-wrap;
                     }
                     HorizontalLayout {
                         alignment: start;
-                        spacing: 10px;
+                        spacing: Gap.small;
                         if root.card.date != "": Text {
                             text: root.card.date;
-                            font-size: 16px;
+                            font-size: Sizes.note;
                             color: Over.dim;
                         }
                         AuthorsView {
                             authors: root.card.authors;
-                            font-size: 16px;
+                            font-size: Sizes.note;
                             over: true;
                         }
                     }
@@ -89,12 +90,12 @@ component CardView inherits Framed {
             }
         }
         VerticalLayout {
-            padding: 15px;
-            padding-top: 9px;
-            padding-bottom: 11px;
+            padding: Gap.mid;
+            padding-top: Gap.small;
+            padding-bottom: Gap.small;
             alignment: start;
             Phrase {
-                font-size: 17px;
+                font-size: Sizes.text;
                 text: root.card.summary;
                 ink: root.card.broken ? Skin.danger : Skin.text;
             }
@@ -107,7 +108,7 @@ component ChoiceView inherits HorizontalLayout {
     in property <string> tab;
     callback pick(string);
     alignment: start;
-    spacing: Skin.choice == "buttons" ? -1px : 16px;
+    spacing: Skin.choice == "buttons" ? -1px : Gap.mid;
     height: 34px;
     for t in root.tabs: Option {
         text: t.name;
@@ -125,7 +126,7 @@ component FilterView inherits HorizontalLayout {
     callback switch-there();
     callback pick-base(string);
     alignment: start;
-    spacing: 28px;
+    spacing: Gap.edge;
     Check {
         title: Tr.s("Установленные", "Installed");
         number: root.there;
@@ -169,40 +170,41 @@ export component CatalogView inherits Rectangle {
     public function key(text: string) -> bool { return scroll.key(text); }
     public function to-top() { scroll.at = 0; }
     public function find() { search.take(); }
-    property <length> gap: 20px;
+    property <length> gap: Gap.mid;
     property <length> cell: floor((scroll.inner - (root.columns - 1) * root.gap)
         / root.columns / 1px) * 1px;
     // Of the banners' shape.
     property <length> banner: round(root.cell / 3.5 / 1px) * 1px;
     // Of the picture within the card's frame.
-    property <float> art-width: round((root.cell - 10px) / 1phx);
+    property <float> art-width: round((root.cell - 2 * Gap.frame) / 1phx);
     changed art-width => { Pics.prepare(root.art-width, round(root.banner / 1phx)); }
 
     // The tabs leave no place for the search beside them.
     property <bool> tall: root.width < 1200px;
-    out property <length> head: root.tall ? 124px : 84px;
+    out property <length> head: root.tall ? tabs.y + tabs.height + Gap.small : Gap.head;
     search := Field {
-        x: root.width - 32px - self.width;
-        y: 20px;
-        width: root.tall ? root.width - 64px : min(420px, root.width - 64px - tabs.preferred-width);
+        x: root.width - Gap.edge - self.width;
+        y: Gap.edge;
+        width: min(root.tall ? root.width : 420px,
+            root.width - 2 * Gap.edge - (root.tall ? 0px : tabs.preferred-width));
         hint: Tr.s("Найти", "Search") + " (Ctrl+F)";
         edited => { root.edited(); }
         left => { root.left(); }
     }
     tabs := HorizontalLayout {
-        x: 32px;
-        y: root.tall ? 72px : 20px;
+        x: Gap.edge;
+        y: root.tall ? search.y + search.height + Gap.small : Gap.edge;
         height: root.tall ? 40px : 44px;
         alignment: start;
-        padding-right: 24px;
-        spacing: root.narrow ? 12px : 24px;
+        padding-right: Gap.edge;
+        spacing: root.narrow ? Gap.small : Gap.edge;
         for t in root.tabs: HorizontalLayout {
-            spacing: root.narrow ? 4px : 6px;
+            spacing: root.narrow ? Gap.tiny : Gap.small;
             Link {
                 text: t.name;
                 quiet: true;
                 font-family: Skin.title-font;
-                font-size: root.narrow ? 13px : 17px;
+                font-size: root.narrow ? Sizes.note : Sizes.text;
                 selected: t.id == root.tab;
                 clicked => { root.pick(t.id); }
             }
@@ -212,16 +214,16 @@ export component CatalogView inherits Rectangle {
                 Text {
                     text: t.count;
                     color: Skin.dim;
-                    font-size: root.narrow ? 13px : 15px;
+                    font-size: Sizes.note;
                     vertical-alignment: center;
                 }
             }
         }
     }
     scroll := Scroll {
-        x: 32px;
+        x: Gap.edge;
         y: root.head;
-        width: root.width - 46px;
+        width: root.width - 2 * Gap.edge + Gap.bar;
         height: root.height - root.head;
         content: rows.preferred-height;
         rows := VerticalLayout {
@@ -230,12 +232,12 @@ export component CatalogView inherits Rectangle {
             height: self.preferred-height;
             alignment: start;
             spacing: root.gap;
-            padding-top: Skin.sheeted ? 14px : 0px;
-            padding-bottom: 16px;
+            padding-top: Gap.mid;
+            padding-bottom: Gap.mid;
             VerticalLayout {
-                spacing: 4px;
+                spacing: Gap.tiny;
                 HorizontalLayout {
-                    spacing: 28px;
+                    spacing: Gap.edge;
                     Count {
                         title: Tr.s("Модов", "Mods");
                         number: root.found;
@@ -278,12 +280,12 @@ export component CatalogView inherits Rectangle {
     if root.nothing != "": VerticalLayout {
         width: root.width - 120px;
         height: self.preferred-height;
-        spacing: 16px;
+        spacing: Gap.mid;
         Text {
             horizontal-alignment: center;
             wrap: word-wrap;
             text: root.nothing;
-            font-size: 20px;
+            font-size: Sizes.large;
             color: root.failed ? Skin.danger : Skin.dim;
         }
         if root.failed: HorizontalLayout {

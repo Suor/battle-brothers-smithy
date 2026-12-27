@@ -1,5 +1,5 @@
 import { Act, Mark, Page, Shot, ShotRow } from "types.slint";
-import { Over, Pics, Rim, Skin, Tr } from "theme.slint";
+import { Gap, Over, Pics, Rim, Sizes, Skin, Tr } from "theme.slint";
 import {
     Button, Framed, Heading, Link, Phrase, Scroll, SignView, Thumbnail,
 } from "widgets.slint";
@@ -10,10 +10,10 @@ component ShotView inherits Framed {
     callback clicked <=> area.clicked;
     lit: area.has-hover;
     Thumbnail {
-        x: 5px;
-        y: 5px;
-        width: parent.width - 10px;
-        height: parent.height - 10px;
+        x: Gap.frame;
+        y: Gap.frame;
+        width: parent.width - 2 * Gap.frame;
+        height: parent.height - 2 * Gap.frame;
         file: root.shot.file;
     }
     area := TouchArea {
@@ -27,7 +27,7 @@ component ShotsView inherits VerticalLayout {
     // Narrow rows stand by the right edge.
     in property <bool> ends;
     callback view(int);
-    property <length> gap: 16px;
+    property <length> gap: Gap.mid;
     alignment: start;
     spacing: root.gap;
     for row in root.rows: HorizontalLayout {
@@ -50,7 +50,7 @@ component MarkView inherits HorizontalLayout {
     in property <bool> wraps;
     // On the boards.
     in property <bool> over;
-    spacing: 9px;
+    spacing: Gap.small;
     SignView { good: root.mark.good; over: root.over; }
     if root.mark.id == "": Text {
         text: root.mark.text;
@@ -69,16 +69,16 @@ component MarkView inherits HorizontalLayout {
 component LanguageView inherits HorizontalLayout {
     in property <Page> page;
     callback to-changes();
-    spacing: 16px;
+    spacing: Gap.mid;
     if root.page.held.text != "": Text {
         text: root.page.held.text;
-        font-size: 17px;
+        font-size: Sizes.text;
         color: Over.warn;
         wrap: word-wrap;
     }
     if root.page.news: Link {
         text: Tr.s("Что изменилось", "What has changed");
-        font-size: 17px;
+        font-size: Sizes.text;
         color: self.hovered ? Over.bright : Over.title;
         vertical-alignment: top;
         clicked => { root.to-changes(); }
@@ -89,12 +89,12 @@ component IconLink inherits HorizontalLayout {
     in property <image> icon;
     in property <string> text;
     callback clicked();
-    spacing: 8px;
+    spacing: Gap.small;
     VerticalLayout {
         alignment: center;
         Image {
-            width: 19px;
-            height: 19px;
+            width: Sizes.icon;
+            height: Sizes.icon;
             source: root.icon;
             colorize: link.color;
         }
@@ -109,7 +109,7 @@ component IconLink inherits HorizontalLayout {
 component AboutView inherits HorizontalLayout {
     in property <Page> page;
     callback to-changes();
-    spacing: 28px;
+    spacing: Gap.edge;
     if root.page.github != "": IconLink {
         icon: @image-url("icons/github.svg");
         text: "GitHub";
@@ -133,10 +133,10 @@ component ChangesView inherits VerticalLayout {
     in property <int> asked;
     callback reveal(length);
     alignment: start;
-    spacing: 2px;
+    spacing: Gap.tiny;
     Heading {
         text: Tr.s("Что изменилось", "What has changed");
-        font-size: 28px;
+        font-size: Sizes.heading;
     }
     Words { blocks: root.page.changes; }
     changed asked => { root.reveal(self.absolute-position.y); }
@@ -148,7 +148,7 @@ component PageButtons inherits FlexboxLayout {
     in property <bool> wraps;
     in property <bool> switches: true;
     flex-wrap: root.wraps ? wrap : no-wrap;
-    spacing: 16px;
+    spacing: Gap.mid;
     if root.switches && root.page.held.id != "" && root.page.act != Act.busy
         && root.page.act != Act.waits: VerticalLayout {
         alignment: center;
@@ -185,8 +185,8 @@ component PanelView inherits Framed {
     property <bool> busy: root.page.act == Act.busy || root.page.act == Act.waits;
     height: about.preferred-height;
     about := VerticalLayout {
-        padding: 20px;
-        spacing: 14px;
+        padding: Gap.mid;
+        spacing: Gap.mid;
         alignment: start;
         HorizontalLayout {
             alignment: start;
@@ -205,7 +205,7 @@ component PanelView inherits Framed {
         }
         if root.page.held.text != "": Text {
             text: root.page.held.text;
-            font-size: 17px;
+            font-size: Sizes.text;
             color: Skin.warn;
             wrap: word-wrap;
         }
@@ -246,7 +246,7 @@ component NameView inherits HorizontalLayout {
     in property <Page> page;
     in property <length> size;
     alignment: start;
-    spacing: 14px;
+    spacing: Gap.mid;
     if !root.page.art.titled: Heading {
         text: root.page.name;
         font-size: root.size;
@@ -255,7 +255,7 @@ component NameView inherits HorizontalLayout {
     }
     if !root.page.art.titled: Text {
         text: root.page.offered;
-        font-size: root.size > 30px ? 21px : 18px;
+        font-size: root.size > Sizes.heading ? Sizes.large : Sizes.text;
         color: Over.dim;
         vertical-alignment: bottom;
     }
@@ -279,9 +279,7 @@ export component PageView inherits Rectangle {
         title.preferred-height + 24px);
     property <length> bar: 76px;
     property <length> aside: root.wide ? round(root.width * 0.37 / 1px) * 1px : root.room;
-    property <length> room: scroll.inner - 2 * root.pad;
-    // From the edges to all that lies there.
-    property <length> pad: 24px;
+    property <length> room: scroll.inner - 2 * Gap.edge;
     // The name is on the banner, and nothing but the version is left to tell.
     property <string> under: !root.page.art.titled ? root.page.original
         : root.page.offered != "" ? Tr.s("Версия ", "Version ") + root.page.offered : "";
@@ -300,7 +298,7 @@ export component PageView inherits Rectangle {
     property <bool> sided: root.wide && root.has-text && root.has-shots
         && (Skin.layout == "" || Skin.layout == "left");
     property <length> panel: root.paneled ? 330px : 0px;
-    property <length> main: root.room - (root.paneled ? root.panel + 28px : 0px);
+    property <length> main: root.room - (root.paneled ? root.panel + Gap.edge : 0px);
     background: Skin.sheeted ? transparent : Skin.page;
     scroll := Scroll {
         width: root.width;
@@ -319,47 +317,47 @@ export component PageView inherits Rectangle {
                 Rectangle {
                     y: parent.height - self.height;
                     height: max(190px, title.preferred-height + 60px);
-                    background: @linear-gradient(180deg, #00000000 0%, #000000b8 55%,
-                        #000000e8 100%);
+                    background: @linear-gradient(180deg, transparent 0%, Over.shade 55%,
+                        Over.night 100%);
                 }
                 name := Heading {
                     visible: false;
                     text: root.page.name;
-                    font-size: root.wide ? 40px : 30px;
+                    font-size: root.wide ? Sizes.name : Sizes.heading;
                 }
                 title := VerticalLayout {
                     y: parent.height - self.height;
                     height: self.preferred-height;
-                    padding: root.pad;
+                    padding: Gap.edge;
                     padding-top: 0;
-                    spacing: 4px;
+                    spacing: Gap.tiny;
                     if root.above: NameView {
                         page: root.page;
                         size: name.font-size;
                     }
                     HorizontalLayout {
-                        spacing: 30px;
+                        spacing: Gap.edge;
                         VerticalLayout {
                             horizontal-stretch: 1;
                             alignment: root.above ? start : end;
-                            spacing: 4px;
+                            spacing: Gap.tiny;
                             if !root.above: NameView {
                                 page: root.page;
                                 size: name.font-size;
                             }
                             HorizontalLayout {
                                 alignment: start;
-                                spacing: 6px;
+                                spacing: Gap.small;
                                 if root.under != "": Text {
                                     text: root.under;
-                                    font-size: 17px;
+                                    font-size: Sizes.text;
                                     color: Over.dim;
                                     vertical-alignment: center;
                                     wrap: word-wrap;
                                 }
                                 if root.by && root.page.authors.length > 0: Text {
                                     text: "by";
-                                    font-size: 17px;
+                                    font-size: Sizes.text;
                                     color: Over.faint;
                                     vertical-alignment: center;
                                 }
@@ -371,7 +369,7 @@ export component PageView inherits Rectangle {
                             }
                             if !root.wide: PageButtons {
                                 alignment: start;
-                                padding-top: 10px;
+                                padding-top: Gap.small;
                                 page: root.page;
                                 wraps: true;
                             }
@@ -385,7 +383,7 @@ export component PageView inherits Rectangle {
                             // A long warning doesn't take the place of the name.
                             width: buttons.preferred-width;
                             alignment: end;
-                            spacing: 8px;
+                            spacing: Gap.small;
                             buttons := PageButtons {
                                 alignment: end;
                                 page: root.page;
@@ -408,26 +406,26 @@ export component PageView inherits Rectangle {
                 if Skin.sheeted: Rectangle {
                     y: 0;
                     // Goes on under the torn edge of the sheet.
-                    height: parent.height + 14px;
-                    background: #0000008c;
+                    height: parent.height + Gap.mid;
+                    background: Over.veil;
                 }
                 VerticalLayout {
-                    padding: root.pad;
+                    padding: Gap.edge;
                     // Letters have some space of their own.
-                    padding-top: root.pad - 7px;
-                    padding-bottom: root.pad - 9px;
-                    spacing: 8px;
+                    padding-top: Gap.edge - 7px;
+                    padding-bottom: Gap.edge - 9px;
+                    spacing: Gap.small;
                     if root.page.summary != "": Phrase {
                         text: root.page.summary;
-                        font-size: root.wide ? 21px : 18px;
+                        font-size: root.wide ? Sizes.large : Sizes.text;
                         ink: Rim.text;
                     }
                     if !root.paneled: HorizontalLayout {
-                        spacing: 24px;
+                        spacing: Gap.edge;
                         if root.page.marks.length > 0: FlexboxLayout {
                             horizontal-stretch: 1;
-                            spacing-horizontal: 28px;
-                            spacing-vertical: 4px;
+                            spacing-horizontal: Gap.edge;
+                            spacing-vertical: Gap.tiny;
                             for m in root.page.marks: MarkView {
                                 mark: m;
                                 over: Skin.sheeted;
@@ -448,7 +446,7 @@ export component PageView inherits Rectangle {
                     }
                     if root.page.broken != "": Text {
                         text: root.page.broken;
-                        font-size: 19px;
+                        font-size: Sizes.large;
                         color: Skin.sheeted ? Over.danger : Skin.danger;
                         wrap: word-wrap;
                     }
@@ -465,12 +463,12 @@ export component PageView inherits Rectangle {
                     image-fit: fill;
                 }
                 HorizontalLayout {
-                    padding: root.pad;
-                    spacing: 28px;
+                    padding: Gap.edge;
+                    spacing: Gap.edge;
                     VerticalLayout {
                         width: root.main;
                         alignment: start;
-                        spacing: 28px;
+                        spacing: Gap.edge;
                         if root.has-shots && !root.sided: ShotsView {
                             page: root.page;
                             rows: root.page.wide-rows;
@@ -478,7 +476,7 @@ export component PageView inherits Rectangle {
                         }
                         if root.has-text: HorizontalLayout {
                             alignment: start;
-                            spacing: 40px;
+                            spacing: Gap.edge;
                             if root.sided && Skin.layout == "left": ShotsView {
                                 width: root.aside;
                                 page: root.page;
@@ -486,10 +484,10 @@ export component PageView inherits Rectangle {
                                 view(i) => { root.view(i); }
                             }
                             VerticalLayout {
-                                width: root.sided ? root.room - root.aside - 40px
+                                width: root.sided ? root.room - root.aside - Gap.edge
                                     : min(root.main, 860px);
                                 alignment: start;
-                                spacing: 28px;
+                                spacing: Gap.edge;
                                 Words {
                                     blocks: root.page.blocks;
                                 }
@@ -535,14 +533,14 @@ export component PageView inherits Rectangle {
         y: 0;
         width: scroll.inner;
         height: root.bar;
-        background: #1a130c;
+        background: Over.dark;
         TouchArea { }
         ArtView {
             art: root.page.art;
             wide: true;
         }
         Rectangle {
-            background: #000000a8;
+            background: Over.shade;
         }
         Rectangle {
             y: parent.height - 1px;
@@ -550,13 +548,13 @@ export component PageView inherits Rectangle {
             background: Skin.edge;
         }
         HorizontalLayout {
-            padding-left: root.pad;
-            padding-right: root.pad;
-            spacing: 24px;
+            padding-left: Gap.edge;
+            padding-right: Gap.edge;
+            spacing: Gap.edge;
             Heading {
                 horizontal-stretch: 1;
                 text: root.page.name;
-                font-size: 29px;
+                font-size: Sizes.heading;
                 color: Over.bright;
                 vertical-alignment: center;
                 overflow: elide;

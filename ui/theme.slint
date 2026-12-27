@@ -292,18 +292,61 @@ export global Rim {
     out property <color> on-new: Skin.rim.on-new;
 }
 
+// Paddings and gaps, no others are used.
+export global Gap {
+    // Between a text and its icon or lines of one thing.
+    out property <length> tiny: 4px;
+    // Between the parts of one thing.
+    out property <length> small: 8px;
+    // Between things, and from their edges to what is in them.
+    out property <length> mid: 16px;
+    // From the edges of the window, a section or a page.
+    out property <length> edge: 24px;
+
+    // The border of the art of frames.
+    out property <length> frame: 5px;
+    // The slider of a scrolled place with the gap before it.
+    out property <length> bar: 12px + root.tiny;
+    // The top of a section: a row of controls with an edge above and under it.
+    out property <length> head: 44px + 2 * root.edge;
+}
+
+// Of texts and icons.
+export global Sizes {
+    out property <length> note: 15px;
+    out property <length> text: 17px;
+    out property <length> large: 20px;
+    out property <length> title: 22px;
+    out property <length> heading: 28px;
+    out property <length> name: 36px;
+    out property <length> icon: 20px;
+}
+
 // Colors over pictures, buttons and all else that is dark in any skin.
 export global Over {
     out property <color> title: #e8c987;
     out property <color> text: #d9cfbc;
     out property <color> dim: #c9bb9d;
-    out property <color> faint: #968a72;
+    out property <color> faint: #a0927a;
+    out property <color> hot: #ffffff;
+    out property <color> chosen: #fff3d6;
     out property <color> bright: #ffe2a4;
     out property <color> good: #9cc47e;
     out property <color> danger: #e07f64;
     out property <color> warn: #f2a04a;
     out property <color> edge: #5d4a2c;
     out property <color> dark: #17110b;
+    // From a light shadow to that nothing is seen through.
+    out property <color> veil: #00000080;
+    out property <color> shade: #000000b8;
+    out property <color> night: #000000e4;
+    // Under what is chosen or has the mouse over it.
+    out property <color> pick: #7a5520;
+    out property <color> lit: #4a3714e8;
+    out property <color> hover: #ffffff18;
+    out property <color> alarm: #3a1810f5;
+    out property <color> closes: #8c2f1c;
+    out property <brush> gilt: @linear-gradient(160deg, #ffd75a 0%, #d99a16 55%, #8f5c08 100%);
 }
 
 export global Pics {

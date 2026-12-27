@@ -1,5 +1,5 @@
 import { Act, Art, Block, HeldBack } from "types.slint";
-import { Over, Skin, Tr } from "theme.slint";
+import { Gap, Over, Sizes, Skin, Tr } from "theme.slint";
 import { Button, Link, Logo, Thumbnail } from "widgets.slint";
 
 // What is being done with mods and what the user wants to be.
@@ -28,7 +28,7 @@ component InstalledView inherits Rectangle {
     in property <string> version;
     in property <bool> large;
     in property <bool> huge;
-    property <length> size: root.huge ? 28px : root.large ? 22px : 18px;
+    property <length> size: root.huge ? Sizes.heading : root.large ? Sizes.title : Sizes.text;
     width: signs.preferred-width;
     height: root.huge ? 62px : root.large ? 44px : 32px;
     Image {
@@ -49,8 +49,8 @@ component InstalledView inherits Rectangle {
                 viewbox-width: 19;
                 viewbox-height: 16;
                 commands: "M 1 9 L 4.5 5.5 L 7.5 8.5 L 15 1 L 18.5 4.5 L 7.5 15.5 Z";
-                fill: @linear-gradient(160deg, #ffd75a 0%, #d99a16 55%, #8f5c08 100%);
-                stroke: #2a1a05;
+                fill: Over.gilt;
+                stroke: Over.dark;
                 stroke-width: 1px;
             }
         }
@@ -88,22 +88,22 @@ export component ProgressView inherits VerticalLayout {
     in property <float> progress: Jobs.progress;
     callback cancel();
     alignment: center;
-    spacing: 5px;
+    spacing: Gap.tiny;
     width: root.large ? 250px : 180px;
     HorizontalLayout {
-        spacing: 10px;
+        spacing: Gap.small;
         Text {
             horizontal-stretch: 1;
             horizontal-alignment: right;
             vertical-alignment: center;
             text: root.act == Act.waits ? Tr.s("Ждёт очереди", "Waiting") : root.text;
             color: Skin.bright;
-            font-size: 17px;
+            font-size: Sizes.text;
             overflow: elide;
         }
         Link {
             text: "×";
-            font-size: 24px;
+            font-size: Sizes.title;
             quiet: true;
             clicked => { root.cancel(); }
         }
@@ -119,7 +119,7 @@ export component ActView inherits HorizontalLayout {
     in property <bool> large;
     in property <bool> huge;
     alignment: end;
-    spacing: root.large ? 14px : 8px;
+    spacing: root.large ? Gap.mid : Gap.small;
     if root.act == Act.there
         || (root.act == Act.update && root.version != ""): VerticalLayout {
         alignment: center;
@@ -152,9 +152,9 @@ export component AuthorsView inherits HorizontalLayout {
     in property <[string]> authors;
     // A picture is behind.
     in property <bool> over;
-    in property <length> font-size: 17px;
+    in property <length> font-size: Sizes.text;
     alignment: start;
-    spacing: 5px;
+    spacing: Gap.tiny;
     for a[i] in root.authors: Link {
         text: a + (i + 1 < root.authors.length ? "," : "");
         font-size: root.font-size;
@@ -178,7 +178,7 @@ export component ArtView inherits Rectangle {
     }
     // In the middle of a small one, where no name is over it.
     if root.art.file == "": Logo {
-        x: root.width < 200px ? (root.width - self.width) / 2 : root.width - self.width - 24px;
+        x: root.width < 200px ? (root.width - self.width) / 2 : root.width - self.width - Gap.edge;
         height: round(root.height * 0.88 / 1px) * 1px;
         opacity: 0.5;
     }
@@ -197,12 +197,12 @@ export component ArtView inherits Rectangle {
 
 export component Words inherits VerticalLayout {
     in property <[Block]> blocks;
-    spacing: 8px;
+    spacing: Gap.small;
     alignment: start;
     for b in root.blocks: HorizontalLayout {
-        padding-top: b.kind == "h" ? 12px : 0px;
+        padding-top: b.kind == "h" ? Gap.mid : 0px;
         if b.kind == "li": Text {
-            width: 24px;
+            width: Gap.edge;
             text: "•";
             color: Skin.dim;
             vertical-alignment: TextVerticalAlignment.top;
@@ -211,7 +211,7 @@ export component Words inherits VerticalLayout {
             text: b.text;
             default-color: b.kind == "h" ? Skin.title : Skin.text;
             default-font-family: b.kind == "h" ? Skin.title-font : "";
-            default-font-size: b.kind == "h" ? 23px : 19px;
+            default-font-size: b.kind == "h" ? Sizes.title : Sizes.large;
             link-color: Skin.new;
             link-clicked(link) => {
                 if (!Jobs.follow(link)) {

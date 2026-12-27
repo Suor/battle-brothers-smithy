@@ -1,7 +1,7 @@
 import { Act, Art, Block, Card, HeldBack, Look, Mark, Notice, Owned, Page, Part, Point,
     Row, Shot, Tab, Update }
     from "types.slint";
-import { Pics, Skin, Tr } from "theme.slint";
+import { Gap, Over, Pics, Sizes, Skin, Tr } from "theme.slint";
 import { Button, Dialog, Link, Shadow } from "widgets.slint";
 import { Jobs } from "mod.slint";
 import { Nav } from "nav.slint";
@@ -130,7 +130,7 @@ export component Launcher inherits Window {
     property <length> top: title-bar.height;
     background: Skin.card;
     default-font-family: "FreeUniversal";
-    default-font-size: 18px;
+    default-font-size: Sizes.text;
 
     Image {
         x: 0;
@@ -216,32 +216,33 @@ export component Launcher inherits Window {
             language(ru) => { root.language(ru); }
         }
         if Skin.sheeted && !root.page-open: Image {
-            x: place.x - 8px;
-            y: place.y - 8px;
-            width: place.width + 16px;
-            height: place.height + 16px;
+            x: place.x - Gap.small;
+            y: place.y - Gap.small;
+            width: place.width + 2 * Gap.small;
+            height: place.height + 2 * Gap.small;
             source: Pics.sheet(round(self.width / 1phx), round(self.height / 1phx));
             image-fit: fill;
         }
         place := Rectangle {
             // The sheet's edges stay seen.
-            property <length> edge: Skin.sheeted ? 14px : 0px;
+            property <length> edge: Skin.sheeted ? Gap.mid : 0px;
             x: nav.width + self.edge;
             y: self.edge;
             width: root.width - nav.width - 2 * self.edge;
             height: parent.height - self.y - self.edge;
-            if root.section != "home" && !root.page-open && !Skin.sheeted: Rectangle {
+            if (root.section == "mods" || root.section == "catalog") && !root.page-open
+                && !Skin.sheeted: Rectangle {
                 y: 0;
-                height: root.section == "catalog" ? catalog.head : 84px;
+                height: root.section == "catalog" ? catalog.head : Gap.head;
                 background: Skin.shade;
                 Shadow { y: parent.height; }
             }
             if Skin.sheeted && !root.page-open && (root.section == "home" ? !home.quiet
                 : root.section == "mods" || root.section == "catalog"): Rectangle {
-                x: 32px;
-                y: (root.section == "home" ? home.top : root.section == "mods" ? 84px
+                x: Gap.edge;
+                y: (root.section == "home" ? home.top : root.section == "mods" ? Gap.head
                     : catalog.head) - 1px;
-                width: parent.width - 64px;
+                width: parent.width - 2 * Gap.edge;
                 height: 1px;
                 background: Skin.edge;
             }
@@ -338,17 +339,17 @@ export component Launcher inherits Window {
             if root.trouble != "": Rectangle {
                 y: parent.height - self.height;
                 height: told.preferred-height;
-                background: #3a1810f5;
+                background: Over.alarm;
                 told := HorizontalLayout {
-                    padding: 14px;
-                    padding-left: 32px;
-                    padding-right: 32px;
-                    spacing: 20px;
+                    padding: Gap.mid;
+                    padding-left: Gap.edge;
+                    padding-right: Gap.edge;
+                    spacing: Gap.mid;
                     Text {
                         horizontal-stretch: 1;
                         vertical-alignment: center;
                         text: root.trouble;
-                        color: #ffc9b8;
+                        color: Over.bright;
                         wrap: word-wrap;
                     }
                     if root.can-try-again: VerticalLayout {
@@ -360,7 +361,7 @@ export component Launcher inherits Window {
                     }
                     Link {
                         text: "×";
-                        font-size: 24px;
+                        font-size: Sizes.title;
                         clicked => { root.forget-trouble(); }
                     }
                 }
@@ -390,7 +391,7 @@ export component Launcher inherits Window {
             width: doubt.inner-width;
             height: self.preferred-height;
             alignment: start;
-            spacing: 10px;
+            spacing: Gap.small;
             for d in root.doubts: Text {
                 text: d;
                 color: Skin.text;
@@ -398,8 +399,8 @@ export component Launcher inherits Window {
             }
             HorizontalLayout {
                 alignment: end;
-                padding-top: 10px;
-                spacing: 10px;
+                padding-top: Gap.small;
+                spacing: Gap.small;
                 Button {
                     large: true;
                     text: Tr.s("Отмена", "Cancel");
@@ -416,6 +417,6 @@ export component Launcher inherits Window {
     // The edge the system no longer draws.
     if !root.maximized: Rectangle {
         border-width: 1px;
-        border-color: #000000;
+        border-color: black;
     }
 }

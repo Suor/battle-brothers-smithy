@@ -1,5 +1,5 @@
 import { Look, Part } from "types.slint";
-import { Skin, Tr } from "theme.slint";
+import { Gap, Over, Sizes, Skin, Tr } from "theme.slint";
 import { Button, Field, Framed, Link, Option, Pressable, Scroll } from "widgets.slint";
 import { PartView } from "russian.slint";
 
@@ -14,8 +14,8 @@ component LookView inherits Rectangle {
         height: 95px;
         lit: root.selected || area.has-hover;
         Image {
-            x: 5px;
-            y: 5px;
+            x: Gap.frame;
+            y: Gap.frame;
             width: parent.width - 2 * self.x;
             height: parent.height - 2 * self.y;
             source: root.look.picture;
@@ -25,7 +25,7 @@ component LookView inherits Rectangle {
     Text {
         y: 98px;
         text: root.look.name;
-        font-size: 17px;
+        font-size: Sizes.text;
         color: root.selected ? Skin.new : area.has-hover ? Skin.hot : Skin.text;
     }
     area := TouchArea {
@@ -67,22 +67,22 @@ export component SettingsView inherits Rectangle {
     scroll := Scroll {
         width: root.width;
         height: root.height;
-        content: body.preferred-height + 54px;
+        content: body.preferred-height + 2 * Gap.edge;
         body := VerticalLayout {
-            x: 32px;
+            x: Gap.edge;
             // With the space above letters, as far as from the left.
-            y: 27px;
-            width: min(root.width - 64px, 900px);
+            y: Gap.edge - 5px;
+            width: min(root.width - 2 * Gap.edge, 900px);
             height: self.preferred-height;
             alignment: start;
-            spacing: 12px;
+            spacing: Gap.mid;
             Text {
                 text: Tr.s("Оформление", "Look");
                 color: Skin.text;
             }
             FlexboxLayout {
                 alignment: start;
-                spacing: 14px;
+                spacing: Gap.mid;
                 for l in root.looks: LookView {
                     look: l;
                     selected: l.id == Skin.id;
@@ -95,7 +95,7 @@ export component SettingsView inherits Rectangle {
             }
             FlexboxLayout {
                 alignment: start;
-                spacing: 14px;
+                spacing: Gap.mid;
                 for b in root.kinds: VerticalLayout {
                     Pressable {
                         width: 152px;
@@ -104,7 +104,7 @@ export component SettingsView inherits Rectangle {
                         art: b.picture;
                         art-hovered: b.hovered;
                         text: b.name;
-                        font-size: 20px;
+                        font-size: Sizes.large;
                         clicked => { root.pick-buttons(b.id); }
                     }
                     Rectangle {
@@ -123,7 +123,7 @@ export component SettingsView inherits Rectangle {
             }
             HorizontalLayout {
                 alignment: start;
-                spacing: 24px;
+                spacing: Gap.edge;
                 height: 34px;
                 for look in ["", "radio", "buttons"]: Option {
                     text: look == "radio" ? Tr.s("с кружками", "radio buttons")
@@ -140,7 +140,7 @@ export component SettingsView inherits Rectangle {
             }
             FlexboxLayout {
                 alignment: start;
-                spacing: Skin.choice == "buttons" ? 0px : 24px;
+                spacing: Skin.choice == "buttons" ? 0px : Gap.edge;
                 for l in [
                     { id: "", name: Tr.s("справа", "on the right") },
                     { id: "left", name: Tr.s("слева", "on the left") },
@@ -153,7 +153,7 @@ export component SettingsView inherits Rectangle {
                     clicked => { root.pick-layout(l.id); }
                 }
             }
-            Rectangle { height: 10px; }
+            Rectangle { height: Gap.small; }
             Text {
                 text: Tr.s("Папка игры. Пусто: искать в Steam и GOG.",
                     "The game's folder. Empty: look for it in Steam and GOG.");
@@ -161,7 +161,7 @@ export component SettingsView inherits Rectangle {
                 wrap: word-wrap;
             }
             HorizontalLayout {
-                spacing: 6px;
+                spacing: Gap.small;
                 folder := Field {
                     hint: "Battle Brothers";
                     left => { root.save(); }
@@ -190,7 +190,7 @@ export component SettingsView inherits Rectangle {
                     root.save();
                 }
             }
-            Rectangle { height: 10px; }
+            Rectangle { height: Gap.small; }
             Text {
                 text: Tr.s("Каталог модов: адрес сервера или папка. Пусто: наш.",
                     "The catalog of mods: a server's address or a folder. Empty: ours.");
@@ -202,7 +202,7 @@ export component SettingsView inherits Rectangle {
                 left => { root.save(); }
                 done => { root.save(); }
             }
-            Rectangle { height: 10px; }
+            Rectangle { height: Gap.small; }
             Text {
                 text: Tr.s("Заменённые и удалённые моды", "Mods replaced and removed");
                 color: Skin.text;
@@ -210,7 +210,7 @@ export component SettingsView inherits Rectangle {
             HorizontalLayout {
                 alignment: start;
                 height: 32px;
-                spacing: 24px;
+                spacing: Gap.edge;
                 Rectangle {
                     clip: true;
                     min-width: 60px;
@@ -221,8 +221,8 @@ export component SettingsView inherits Rectangle {
                         read-only: true;
                         single-line: true;
                         color: Skin.dim;
-                        selection-background-color: #7a5520;
-                        selection-foreground-color: #ffffff;
+                        selection-background-color: Over.pick;
+                        selection-foreground-color: Over.hot;
                         vertical-alignment: center;
                     }
                     path-size := Text {
@@ -249,10 +249,10 @@ export component SettingsView inherits Rectangle {
                     triggered => { self.running = false; }
                 }
             }
-            Rectangle { height: 10px; }
+            Rectangle { height: Gap.small; }
             HorizontalLayout {
                 alignment: start;
-                spacing: 24px;
+                spacing: Gap.edge;
                 Text {
                     text: Tr.s("Кэш каталога, картинок и загрузок: ",
                         "Cache of the catalog, pictures and downloads: ") + root.cache;
@@ -267,7 +267,7 @@ export component SettingsView inherits Rectangle {
             HorizontalLayout {
                 alignment: start;
                 height: 32px;
-                spacing: 24px;
+                spacing: Gap.edge;
                 Text {
                     text: root.build;
                     color: Skin.dim;
@@ -292,7 +292,7 @@ export component SettingsView inherits Rectangle {
             if root.dev: HorizontalLayout {
                 alignment: start;
                 height: 32px;
-                spacing: 24px;
+                spacing: Gap.edge;
                 Text {
                     text: Tr.s("Режим разработчика: в каталоге видны читы и инструменты",
                         "Developer's mode: the catalog shows cheats and tools");

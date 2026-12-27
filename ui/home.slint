@@ -1,11 +1,11 @@
 import { Notice, Update } from "types.slint";
-import { Skin, Tr } from "theme.slint";
+import { Gap, Sizes, Skin, Tr } from "theme.slint";
 import { Button, Framed, Heading, Logo, Scroll, Shadow } from "widgets.slint";
 import { Bar, Jobs } from "mod.slint";
 import { UpdateView } from "updates.slint";
 
 component PlayButton inherits Button {
-    font-size: 34px;
+    font-size: Sizes.name;
     font-family: Skin.title-font;
     width: 328px;
     height: 74px;
@@ -21,12 +21,12 @@ component NoticeView inherits Framed {
         && root.notice.button != "";
     alarm: root.notice.bad;
     VerticalLayout {
-        padding: 16px;
-        padding-left: 22px;
-        padding-right: 22px;
-        spacing: 10px;
+        padding: Gap.mid;
+        padding-left: Gap.edge;
+        padding-right: Gap.edge;
+        spacing: Gap.small;
         HorizontalLayout {
-            spacing: 18px;
+            spacing: Gap.mid;
             VerticalLayout {
                 alignment: center;
                 Image {
@@ -39,44 +39,44 @@ component NoticeView inherits Framed {
                 horizontal-stretch: 1;
                 min-height: 44px;
                 alignment: center;
-                spacing: 3px;
+                spacing: Gap.tiny;
                 Text {
                     text: root.notice.title;
                     font-family: Skin.title-font;
-                    font-size: 20px;
+                    font-size: Sizes.large;
                     color: root.notice.bad ? Skin.danger
                         : root.notice.warns ? Skin.warn : Skin.bright;
                     wrap: word-wrap;
                 }
                 if root.notice.text != "": Text {
                     text: root.notice.text;
-                    font-size: 17px;
+                    font-size: Sizes.text;
                     color: Skin.text;
                     wrap: word-wrap;
                 }
                 if root.notice.going || root.notice.coming: Text {
                     text: root.notice.going ? Jobs.renewal-text : Jobs.text;
-                    font-size: 17px;
+                    font-size: Sizes.text;
                     color: Skin.text;
                 }
                 for point in root.notice.points: HorizontalLayout {
                     Text {
                         width: 18px;
                         text: "•";
-                        font-size: 17px;
+                        font-size: Sizes.text;
                         color: Skin.dim;
                     }
                     Text {
                         horizontal-stretch: point.back == "" ? 1 : 0;
                         text: point.text;
-                        font-size: 17px;
+                        font-size: Sizes.text;
                         color: Skin.text;
                         wrap: word-wrap;
                     }
                     if point.back != "": Text {
                         horizontal-stretch: 1;
                         text: " " + point.back;
-                        font-size: 17px;
+                        font-size: Sizes.text;
                         color: Skin.danger;
                         vertical-alignment: bottom;
                     }
@@ -105,7 +105,7 @@ component NoticeView inherits Framed {
         }
         if root.stacked: HorizontalLayout {
             alignment: end;
-            spacing: 10px;
+            spacing: Gap.small;
             if root.notice.other != "": Button {
                 text: root.notice.other;
                 clicked => { root.other-clicked(); }
@@ -122,10 +122,10 @@ component SummaryView inherits VerticalLayout {
     in property <[string]> lines;
     in property <TextHorizontalAlignment> align;
     alignment: center;
-    spacing: 3px;
+    spacing: Gap.tiny;
     for line in root.lines: Text {
         text: line;
-        font-size: 18px;
+        font-size: Sizes.text;
         color: Skin.text;
         horizontal-alignment: root.align;
         overflow: elide;
@@ -145,7 +145,7 @@ export component HomeView inherits Rectangle {
     public function key(text: string) -> bool { return !root.quiet && scroll.key(text); }
     if root.quiet: VerticalLayout {
         alignment: center;
-        spacing: 24px;
+        spacing: Gap.edge;
         HorizontalLayout {
             alignment: center;
             Logo { height: round(min(350px, root.height * 0.42) / 1px) * 1px; }
@@ -167,9 +167,9 @@ export component HomeView inherits Rectangle {
         background: Skin.sheeted ? transparent : Skin.shade;
         if !Skin.sheeted: Shadow { y: parent.height; }
         HorizontalLayout {
-            padding-left: 32px;
-            padding-right: 32px;
-            spacing: 24px;
+            padding-left: Gap.edge;
+            padding-right: Gap.edge;
+            spacing: Gap.edge;
             VerticalLayout {
                 alignment: center;
                 Logo { height: 116px; }
@@ -190,9 +190,9 @@ export component HomeView inherits Rectangle {
     }
     scroll := Scroll {
         visible: !root.quiet;
-        x: 32px;
+        x: Gap.edge;
         y: root.top;
-        width: root.width - 46px;
+        width: root.width - 2 * Gap.edge + Gap.bar;
         height: root.height - root.top;
         content: body.preferred-height;
         body := VerticalLayout {
@@ -200,9 +200,9 @@ export component HomeView inherits Rectangle {
             width: scroll.inner;
             height: self.preferred-height;
             alignment: start;
-            spacing: 14px;
-            padding-top: 32px;
-            padding-bottom: 18px;
+            spacing: Gap.mid;
+            padding-top: Gap.edge;
+            padding-bottom: Gap.mid;
             for n in root.notices: NoticeView {
                 notice: n;
                 clicked => { root.answer(n.id); }
@@ -213,7 +213,7 @@ export component HomeView inherits Rectangle {
                 Heading {
                     horizontal-stretch: 1;
                     text: Tr.s("Обновления: ", "Updates: ") + root.updates.length;
-                    font-size: 30px;
+                    font-size: Sizes.heading;
                     vertical-alignment: center;
                 }
                 if root.updates.length > 1: Button {
