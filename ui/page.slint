@@ -85,6 +85,7 @@ component IconLink inherits HorizontalLayout {
             width: Sizes.icon;
             height: Sizes.icon;
             source: root.icon;
+            image-fit: contain;
             colorize: link.color;
         }
     }
@@ -257,12 +258,9 @@ export component PageView inherits Rectangle {
     public function to-top() { scroll.at = 0; }
     public function key(text: string) -> bool { return scroll.key(text); }
     property <bool> wide: root.width > 900px;
-    // Of the buttons by the side of the name.
-    property <length> taken;
-    // The name is too long for that, and stands above them.
-    property <bool> above: root.wide && !root.paneled && !root.page.art.titled
-        && name.preferred-width + root.taken + 30px > root.room;
     property <bool> told: root.page.held.text != "";
+    // The buttons leave place for the name by their side, else they go under it.
+    property <bool> beside: root.wide && (root.page.held.id == "" || root.width > 1200px);
     // An update tells its version itself.
     property <string> offered: root.page.act == Act.update ? "" : root.page.offered;
     property <bool> roomy: root.width > (root.page.held.id != "" ? 1500px
@@ -312,30 +310,20 @@ export component PageView inherits Rectangle {
                     background: @linear-gradient(180deg, transparent 0%, Over.shade 55%,
                         Over.night 100%);
                 }
-                name := Heading {
-                    visible: false;
-                    text: root.page.name;
-                    font-size: root.wide ? Sizes.name : Sizes.heading;
-                }
                 title := VerticalLayout {
                     y: parent.height - self.height;
                     height: self.preferred-height;
                     padding: Gap.edge;
                     padding-top: 0;
-                    spacing: Gap.tiny;
-                    if root.above: NameView {
-                        page: root.page;
-                        size: name.font-size;
-                    }
                     HorizontalLayout {
                         spacing: Gap.edge;
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            alignment: root.above ? start : end;
+                            alignment: end;
                             spacing: Gap.tiny;
-                            if !root.above: NameView {
+                            NameView {
                                 page: root.page;
-                                size: name.font-size;
+                                size: root.wide ? Sizes.name : Sizes.heading;
                             }
                             HorizontalLayout {
                                 alignment: start;
@@ -359,17 +347,17 @@ export component PageView inherits Rectangle {
                                     over: true;
                                 }
                             }
-                            if !root.wide: PageButtons {
+                            if !root.beside && !root.paneled: PageButtons {
                                 alignment: start;
                                 padding-top: Gap.small;
                                 page: root.page;
                                 wraps: true;
                             }
-                            if !root.wide && root.told: LanguageView {
+                            if !root.beside && !root.paneled && root.told: LanguageView {
                                 page: root.page;
                             }
                         }
-                        if root.wide && !root.paneled: VerticalLayout {
+                        if root.beside && !root.paneled: VerticalLayout {
                             // A long warning doesn't take the place of the name.
                             width: buttons.preferred-width;
                             alignment: end;
@@ -378,10 +366,6 @@ export component PageView inherits Rectangle {
                                 alignment: end;
                                 page: root.page;
                                 huge: root.roomy;
-                                changed preferred-width => {
-                                    root.taken = self.preferred-width;
-                                }
-                                init => { root.taken = self.preferred-width; }
                             }
                             if root.told: LanguageView {
                                 horizontal-alignment: right;
