@@ -1,4 +1,4 @@
-# Launcher
+# Camp Smithy
 
 ## Rules of Development
 
