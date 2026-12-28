@@ -9,9 +9,10 @@ PAPER = $(HOME)/projects/love/gfx/parchment.png
 SKIN = dialog_background_01 main_menu_logo barber_textbox text_input_300x40_default \
 	text_input_300x40_selected slider_button arrow_left arrow_right
 CACHE = $(HOME)/.cache/bbm-launcher
-JOBS = nice -n 10
+# Else cargo takes the number of jobs from make
+JOBS = env -u MAKEFLAGS -u MFLAGS nice -n 10
 # The launcher tells when it was built
-fast build build-win7: export BUILT := $(shell date "+%F %H:%M")
+fast build-fast build build-win7: export BUILT := $(shell date "+%F %H:%M")
 CRT = -C target-feature=+crt-static
 WIN7 = x86_64-win7-windows-msvc
 
@@ -21,9 +22,17 @@ run:
 
 # Launchers take each build from the catalog themselves
 fast: skin
-	$(JOBS) cargo build --profile fast -j 8
+	$(MAKE) -j 2 look build-fast
 	cp --remove-destination $(CACHE)/target/fast/smithy .
 	python3 publish.py linux smithy
+
+build-fast:
+	$(JOBS) cargo build --profile fast -j 8
+
+# Paddings, lines, colors and pictures. Nothing is published without it.
+look: skin
+	python3 -m pytest -q -p no:cacheprovider tests/test_ui.py
+	$(JOBS) cargo test -j 8 lines
 
 build: skin
 	export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="$(REMAP)" && \
@@ -56,7 +65,8 @@ build-win7: skin
 		$(JOBS) cargo xwin build --release -j 8 -Z build-std=std,panic_abort \
 		--target $(WIN7) --target-dir $(CACHE)/target-win7
 
-win7: build-win7
+win7: skin
+	$(MAKE) -j 2 look build-win7
 	cp $(CACHE)/target-win7/$(WIN7)/release/smithy.exe .
 	python3 publish.py windows smithy.exe
 
@@ -65,10 +75,11 @@ win7: build-win7
 release: export REMAP = --remap-path-prefix=$(HOME)=/home
 release:
 	python3 release.py check
+	$(MAKE) look
 	$(MAKE) build
 	$(MAKE) build-win7
 	python3 release.py publish $(DRY) $(CACHE)/target/release/smithy \
 		$(CACHE)/target-win7/$(WIN7)/release/smithy.exe
 
 SHELL = /bin/bash
-.PHONY: run fast build build-win7 test catalog win7 release
+.PHONY: run fast build-fast look build build-win7 test catalog win7 release

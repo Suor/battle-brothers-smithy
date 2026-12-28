@@ -13,6 +13,9 @@ RAW = re.compile(r"\b[1-9]\d+(\.\d+)?px")
 # Art that repeats its middle, or is drawn in as many pixels as it takes.
 FRAME = re.compile(r"Skin\.(panel|row|row-hovered|alarm)\b")
 
+# Drawn in as many pixels as it takes, or cut into nine.
+FITS = re.compile(r"Pics\.|root\.art\b|Skin\.(panel|row|alarm|button|plate|input|option|slider)\b")
+
 
 def bad(is_bad):
     return [told for told, line in LINES if is_bad(line)]
@@ -38,5 +41,20 @@ def test_frames_are_not_stretched():
             opened = re.search(r"([\w-]+) \{$", line)
             element = opened[1] if opened else element
             if FRAME.search(line) and element != "Tiled" and file.name != "theme.slint":
+                found.append(f"{file.name}: {line.strip()}")
+    assert found == []
+
+
+def test_pictures_keep_their_shape():
+    found = []
+    for file in sorted(UI.glob("*.slint")):
+        lines = file.read_text().splitlines()
+        for i, line in enumerate(lines):
+            if not re.match(r"\s+source: ", line) or FITS.search(line):
+                continue
+            depth = re.match(r"\s+", line)[0]
+            # The other lines of the same element
+            near = "\n".join(lines[max(0, i - 6):i + 7])
+            if not re.search(rf"^{depth}image-fit: (cover|contain);", near, re.M):
                 found.append(f"{file.name}: {line.strip()}")
     assert found == []
