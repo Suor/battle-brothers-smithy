@@ -15,6 +15,7 @@ JOBS = env -u MAKEFLAGS -u MFLAGS nice -n 10
 fast build-fast build build-win7: export BUILT := $(shell date "+%F %H:%M")
 CRT = -C target-feature=+crt-static
 WIN7 = x86_64-win7-windows-msvc
+LINUX = x86_64-unknown-linux-gnu
 
 # The programs lie here
 run:
@@ -34,9 +35,12 @@ look: skin
 	python3 -m pytest -q -p no:cacheprovider tests/test_ui.py
 	$(JOBS) cargo test -j 8 lines
 
+# For Linux of 2018 and newer: glibc can't be linked in, as the window's libraries are loaded by it.
+# Needs zig and cargo-zigbuild.
 build: skin
 	export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="$(REMAP)" && \
-		$(JOBS) cargo build --release -j 8 --target-dir $(CACHE)/target
+		$(JOBS) $(HOME)/.cargo/bin/cargo-zigbuild zigbuild --release -j 8 \
+		--target $(LINUX).2.28 --target-dir $(CACHE)/target-old
 
 test: skin
 	$(JOBS) cargo test -j 8
@@ -78,7 +82,7 @@ release:
 	$(MAKE) look
 	$(MAKE) build
 	$(MAKE) build-win7
-	python3 release.py publish $(DRY) $(CACHE)/target/release/smithy \
+	python3 release.py publish $(DRY) $(CACHE)/target-old/$(LINUX)/release/smithy \
 		$(CACHE)/target-win7/$(WIN7)/release/smithy.exe
 
 SHELL = /bin/bash
