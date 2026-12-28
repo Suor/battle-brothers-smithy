@@ -249,6 +249,9 @@ fn cut(name: &str, edge: u16) -> Image {
     i
 }
 
+/// Of cards. Two of them fit into the lowest one, else they are drawn one over another.
+pub const ROW_EDGE: u16 = 36;
+
 /// The art of a frame of any size, for `Tiled`: the middle goes with its mirror, so it repeats with
 /// no seams. `edges` are from the top, the right, the bottom and the left.
 fn framed(i: RgbaImage, edges: [u16; 4]) -> Image {
@@ -307,10 +310,10 @@ pub fn wear(ui: &Launcher, id: &str) {
         _ => [format!("row_{id}"), format!("row_{id}_hovered"), format!("alarm_{id}")]
             .map(|name| of(&name)),
     };
-    skin.set_row(framed(row, [40; 4]));
-    skin.set_row_hovered(framed(hovered, [40; 4]));
+    skin.set_row(framed(row, [ROW_EDGE; 4]));
+    skin.set_row_hovered(framed(hovered, [ROW_EDGE; 4]));
     // The blood runs down the right.
-    skin.set_alarm(framed(alarm, [42, 54, 40, 40]));
+    skin.set_alarm(framed(alarm, [ROW_EDGE, 54, ROW_EDGE, 40]));
     skin.set_id(id.into());
 }
 
