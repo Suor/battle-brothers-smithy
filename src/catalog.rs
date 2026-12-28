@@ -189,11 +189,18 @@ impl Catalog {
             let r = release.unwrap_or(&m.release);
             r.russian.as_ref().is_some_and(|r| release.is_some() || !r.by.is_empty())
         };
-        let translates = |m: &Mod| {
-            m.release.russian.as_ref().is_some_and(|r| r.by.iter().any(|by| by == id))
-        };
-        let is_so = || self.get(id).is_some_and(is_translated) || self.mods.iter().any(translates);
+        let is_so = || self.get(id).is_some_and(is_translated) || self.translates(id);
         self.russian && is_so()
+    }
+
+    fn translates(&self, id: &str) -> bool {
+        let by = self.mods.iter().filter_map(|m| m.release.russian.as_ref()).flat_map(|r| &r.by);
+        by.into_iter().any(|by| by == id)
+    }
+
+    /// Whether the mod is of no use but to bring translations of others.
+    pub fn only_translates(&self, m: &Mod) -> bool {
+        m.category.as_deref() != Some("base") && self.translates(&m.id)
     }
 
     /// The parts of a mod: those it requires, and those of its kind that require it.

@@ -57,7 +57,8 @@ PAGES, IMAGES = SRC / "nexus_pages_api.json", SRC / "nexus_images"
 GALLERIES, CHANGES = SRC / "nexus_galleries.json", SRC / "nexus_changes.json"
 RELEASES = SRC / "gh_changes.json"
 LONCHER, LONCHER_ZIPS = SRC / "bbloncher_settings.json", SRC / "bbloncher"
-TRANSLATIONS, ROSETTA = "mod_hackflows_translations", "mod_rosetta"
+ROSETTA = "mod_rosetta"
+EARLY = SRC / "early"  # our zips to offer until a release as new is out
 OURS = BBM / "mods/_images"  # pictures
 OUR_REPO = "Suor/battle-brothers-mods"
 LARGE = {"mod_reforged": "reforged", "mod_legends": "legends"}
@@ -302,7 +303,8 @@ def our_dirs(root):
     """{id: the dir of the mod in our repo of many}, by where it registers."""
     found = {}
     for path in sorted(root.glob("*/scripts/!mods_preload/*.nut")):
-        for id in re.findall(r'(?:\bID\s*=|mods_registerMod\()\s*"(\w+)"', path.read_text()):
+        for id in re.findall(r'(?:\bID\s*=|(?:mods_registerMod|Hooks\.register)\()\s*"(\w+)"',
+                             path.read_text()):
             found.setdefault(id, path.relative_to(root).parts[0])
     return found
 
@@ -629,18 +631,21 @@ def add_russian(mods, infos, old, out):
     Russian build to the others, and the versions of mods that build needs."""
     by_id = {m["id"]: m for m in mods}
     path = lambda m: out / "files" / f"{m['file']['sha256']}.zip"
-    ours = ru.translates(path(by_id[TRANSLATIONS]))
+    texts = {id: ru.translates(path(m)) for id, m in by_id.items()}
+    # A mod may call itself by a variable
+    foreign = {id: ids & by_id.keys() - {id} for id, ids in texts.items() if id != ROSETTA}
+    is_own = lambda id: id in texts[id] or texts[id] and not foreign[id]
 
     def other(e, more={}):
         return release(e, e.version, None, e.path.name, out, more)
     for m in mods:
         id = m["id"]
-        if id in (TRANSLATIONS, ROSETTA):
+        if id == ROSETTA or foreign[id] and not is_own(id):
             continue
-        if ru.translates(path(m)):
+        if is_own(id):
             m["russian"] = {"by": [ROSETTA], "machine": False}
-        elif id in ours:
-            m["russian"] = {"by": [TRANSLATIONS], "machine": False}
+        elif by := next((t for t, ids in foreign.items() if id in ids), None):
+            m["russian"] = {"by": [by], "machine": False}
         elif (needs := infos[id].get("russian", {})) is not False:
             if last := next((b for b in old.get(id, ()) if b[1]), None):
                 e, _, machine = last
@@ -652,12 +657,14 @@ def add_russian(mods, infos, old, out):
             for id, spec in r["reqs"] if r["russian"] else ():
                 if id in by_id and has(id, spec):
                     continue
-                fits = (b[0] for b in old.get(id, ()) if store.match(b[0].version, spec))
-                if id not in by_id or not (e := next(fits, None)):
+                fits = (b for b in old.get(id, ()) if store.match(b[0].version, spec))
+                if id not in by_id or not (found := next(fits, None)):
                     warn(f"{m['id']} {r['version']} in Russian: no {id} {spec}")
                     m["others"].remove(r)
                     break
-                by_id[id]["others"].append(other(e))
+                e, is_ru, machine = found
+                told = {"russian": {"by": [], "machine": machine}} if is_ru else {}
+                by_id[id]["others"].append(other(e) | told)
 
 
 def main(out, refresh, pages_too):
@@ -679,6 +686,8 @@ def main(out, refresh, pages_too):
     rows = {r["sha256"]: r for r in map(json.loads, open(SRC / "nexus_zips.jsonl"))}
     fixed = builds.ours([BBM / "3rdparty", BBM / "mods"],
                         [e for e in st.entries if e.source == "local"], BUILDS)
+    early = {id: store.zip_entry(id, p) for p in EARLY.glob("*.zip")
+             for id, _ in store.read_zip(p)["ids"]}
     mods, others, known, in_russian = [], {}, {}, {}
     for id in ids:
         info = infos[id]
@@ -697,6 +706,8 @@ def main(out, refresh, pages_too):
             e, build = fixed[id][0]
             if authors and store.vkey(authors.version) > store.vkey(e.version):
                 warn(f"{id}: the author has {authors.version}, our build is of {e.version}")
+        if id in early and (not e or store.vkey(early[id].version) > store.vkey(e.version)):
+            e, build = early[id], None
         if not e:
             warn(f"{id}: no release")
             continue

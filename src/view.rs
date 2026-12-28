@@ -212,8 +212,6 @@ fn change_lines(lines: &[String]) -> impl Iterator<Item = Block> {
     })
 }
 
-/// Only brings translations of other mods.
-const TRANSLATIONS: &str = "mod_hackflows_translations";
 /// So many mods are named in a notice.
 const TOLD: usize = 6;
 /// So many lines of changes are shown at once.
@@ -793,9 +791,8 @@ impl State {
             let is_same = |id: &str| lacks.split(", ").any(|l| l == self.catalog.name_of(id, ru));
             let same = untranslated.iter().position(|(id, _)| is_same(id));
             // What only translates is told of by what it translates.
-            let ids: Vec<_> = mods.iter().map(|m| m.id.as_str()).collect();
-            let ids: Vec<_> =
-                ids.into_iter().filter(|id| same.is_none() || *id != TRANSLATIONS).collect();
+            let is_told = |m: &&&Mod| same.is_none() || !self.catalog.only_translates(m);
+            let ids: Vec<_> = mods.iter().filter(is_told).map(|m| m.id.as_str()).collect();
             let Some(first) = ids.first() else { continue };
             let fails = verb(ids.len(), "не работает", "не работают", "doesn't work", "don't work");
             let without = lacks.replace(", ", self.say(" и ", " and "));

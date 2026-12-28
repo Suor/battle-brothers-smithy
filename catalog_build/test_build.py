@@ -305,6 +305,22 @@ def test_translated_by_rosetta(tmp_path):
         {"def.ID"}, {"mod_b"}, set()]
 
 
+def test_translated_by_others(tmp_path):
+    rosetta = "local rosetta = {{ mod = {{id = {}}}, lang = \"ru\" }}".format
+    texts = {"big": "", "own": rosetta("def.ID"), "pack": rosetta('"small"'), "small": "",
+             "trans": rosetta('"big"'), "mod_rosetta": rosetta("def.ID"), "plain": ""}
+    (tmp_path / "files").mkdir()
+    for id, text in texts.items():
+        make_zip(tmp_path / f"files/{id}.zip", id, "1", text)
+    mods = [{"id": id, "version": "1", "russian": None, "others": [], "file": {"sha256": id}}
+            for id in texts]
+    lc.add_russian(mods, {id: {} for id in texts}, {}, tmp_path)
+    by = lambda id: {"by": [id], "machine": False}
+    assert {m["id"]: m["russian"] for m in mods} == {
+        "big": by("trans"), "own": by("mod_rosetta"), "pack": None, "small": by("pack"),
+        "trans": None, "mod_rosetta": None, "plain": None}
+
+
 def test_russian_builds_and_what_they_need(tmp_path):
     words = "// десять слов " + "слово " * 10
     zips = {"big-1": ("mod_big", "1", words, "mod_art >= 1"), "art-1": ("mod_art", "1", "", ""),
@@ -316,7 +332,7 @@ def test_russian_builds_and_what_they_need(tmp_path):
         {"VersionName": f"v.{name[-1]} *МАШИННЫЙ ПЕРЕВОД*",
          "Files": [{"Url": f"http://x/{name}.zip"}]}
         for name in zips]}]}
-    ids = "mod_big", "mod_art", "mod_odd", "mod_same", lc.TRANSLATIONS, "mod_modern_hooks"
+    ids = "mod_big", "mod_art", "mod_odd", "mod_same", "mod_modern_hooks"
     old = ru.builds(settings, tmp_path, {id: {id} for id in ids})
     assert {id: [(e.version, is_ru, machine) for e, is_ru, machine in all]
             for id, all in old.items()} == {
@@ -363,11 +379,12 @@ def test_russian_of_a_pack_apart(tmp_path):
 
 def test_our_dirs(tmp_path):
     for path, text in [("AC/scripts/!mods_preload/mod_AC.nut", 'mods_registerMod("mod_AC", 2.2);'),
+                       ("BL/scripts/!mods_preload/x.nut", '::Hooks.register("mod_bl", "1", "X");'),
                        ("few/scripts/!mods_preload/z_few.nut", '{\n    ID = "mod_few"\n}'),
                        ("few/tales/probe/scripts/!mods_preload/p.nut", 'ID = "mod_probe"')]:
         (tmp_path / path).parent.mkdir(parents=True)
         (tmp_path / path).write_text(text)
-    assert lc.our_dirs(tmp_path) == {"mod_AC": "AC", "mod_few": "few"}
+    assert lc.our_dirs(tmp_path) == {"mod_AC": "AC", "mod_bl": "BL", "mod_few": "few"}
 
 
 def test_fits_by_logs():

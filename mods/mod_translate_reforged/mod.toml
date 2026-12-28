@@ -1,0 +1,12 @@
+category = "comfort"
+added = 2026-12-29
+fits = {add = true, remove = true, reforged = true, legends = false}
+github = "Suor/battle-brothers-mods"
+name = "Перевод Reforged"
+summary = "Русский перевод Reforged 0.10: навыки, предметы, враги, контракты, события и настройки."
+
+[en]
+name = "Translate Reforged"
+author = "hackflow"
+summary = """\
+A Russian translation of Reforged 0.10: perks, items, enemies, contracts, events and settings."""
