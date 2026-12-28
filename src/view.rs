@@ -384,19 +384,14 @@ impl State {
         if !self.catalog.mods.is_empty() {
             let there = self.mods_there();
             let count = format!("{} {there}", self.say("Модов:", "Mods:"));
-            let in_russian =
-                |m: &Mod| !self.installed.in_english(m, &self.catalog).is_empty();
-            let held: usize = match self.catalog.russian {
-                true => self.held().iter().map(|h| h.newer.len()).sum(),
-                false => self.whole().filter(|(_, m)| in_russian(m)).count(),
+            let is_wrong = |m: &Mod| {
+                !self.catalog.russian && !self.installed.in_english(m, &self.catalog).is_empty()
             };
-            let what = match self.catalog.russian {
-                true => self.say("ждут перевода:", "wait for Russian:"),
-                false => self.say("на русском:", "in Russian:"),
-            };
-            let is_fresh = matches!(self.server, Server::Answered);
+            let in_russian = self.whole().filter(|(_, m)| is_wrong(m)).count();
+            let what = self.say("на русском:", "in Russian:");
+            let is_fresh = matches!(self.server, Server::Answered) && self.held().is_empty();
             lines.push(match self.installed.outdated(&self.catalog).is_empty() && is_fresh {
-                _ if held > 0 => format!("{count}, {what} {held}"),
+                _ if in_russian > 0 => format!("{count}, {what} {in_russian}"),
                 true if there > 0 => {
                     format!("{count}, {}", self.say("все обновлены", "all up to date"))
                 }
@@ -414,6 +409,46 @@ impl State {
 
     fn held(&self) -> Vec<Held> {
         self.installed.held(&self.catalog)
+    }
+
+    /// All that become English to get the held updates, the mods before their libraries.
+    pub fn held_ids(&self) -> Vec<String> {
+        let mut held = self.held();
+        held.sort_by_key(|h| self.catalog.get(&h.ids[0]).is_some_and(is_library));
+        held.into_iter().flat_map(|h| h.ids).collect()
+    }
+
+    /// The updates that are only in English yet: their versions and what else changes with them.
+    fn held_text(&self, ids: &[String]) -> (String, String, Vec<String>) {
+        let ru = self.settings.ru;
+        let mut newer: Vec<_> = self.held().into_iter().flat_map(|h| h.newer).collect();
+        newer.sort_by_key(|(id, ..)| ids.iter().position(|i| i == id));
+        let one = |(id, from, to): &(String, String, String)| {
+            format!("{} {from} → {to}{}", self.catalog.name_of(id, ru), self.tongue(false))
+        };
+        let title = match (&newer[..], ru) {
+            ([(id, _, to)], true) => {
+                format!("{} {to} пока без русского", self.catalog.name_of(id, ru))
+            }
+            ([(id, _, to)], false) => {
+                format!("{} {to} is not in Russian yet", self.catalog.name_of(id, ru))
+            }
+            (_, true) => "Новые версии пока без русского".into(),
+            (_, false) => "New versions are not in Russian yet".into(),
+        };
+        let along = ids.len() - newer.len();
+        let text = match (along, ru) {
+            (0, _) => String::new(),
+            (n, true) => {
+                let will_be = match is_one(n, true) {
+                    true => "английским станет",
+                    false => "английскими станут",
+                };
+                format!("При переходе {will_be} ещё {}.", count_of_mods(n, true))
+            }
+            (n, false) => format!("{} more will become English.", count_of_mods(n, false)),
+        };
+        (title, text, newer.iter().map(one).collect())
     }
 
     fn modified(&self) -> &str {
@@ -830,6 +865,17 @@ impl State {
             let n = notice("english", &title, text, "switch all", self.other_way());
             notices.push(Notice { points, ..n });
         }
+        let held = self.held_ids();
+        if !held.is_empty() {
+            let (title, text, lines) = self.held_text(&held);
+            let english = self.say("Перейти на английский", "Switch to English");
+            notices.push(Notice {
+                other_id: format!("changes {}", held[0]).into(),
+                other: self.say("Что нового", "What's new").into(),
+                points: points(lines),
+                ..notice("updated", &title, text, "switch held", english)
+            });
+        }
         let open = self.say("Открыть папку", "Open the folder");
         let tidy = self.say("Убрать лишнее", "Put it away");
         for suspect in suspects(&self.installed) {
@@ -884,7 +930,7 @@ impl State {
             // An update tells of itself.
             if !task.ids.iter().any(|id| outdated.contains(&id.as_str())) {
                 let asked = |id: &str| match task.deed {
-                    Deed::Russian | Deed::English => id == "switch all",
+                    Deed::Russian | Deed::English => id == "switch all" || id == "switch held",
                     Deed::PutPart => id == format!("part {}", task.ids[0]),
                     _ => task.ids.iter().any(|i| i == id),
                 };

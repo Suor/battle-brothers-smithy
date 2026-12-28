@@ -112,6 +112,7 @@ export component Launcher inherits Window {
         // Else the search it was found by would take the keys.
         keys.focus();
     }
+    public function page-to-changes() { page-view.to-changes(); }
     public function list-to-top() { catalog.to-top(); }
     public function take-keys() {
         if (root.doubts.length > 0) { doubt.take(); } else { keys.focus(); }

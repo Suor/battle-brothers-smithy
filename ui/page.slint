@@ -256,6 +256,7 @@ export component PageView inherits Rectangle {
     in property <Page> page;
     callback view(int);
     public function to-top() { scroll.at = 0; }
+    public function to-changes() { root.asked += 1; }
     public function key(text: string) -> bool { return scroll.key(text); }
     property <bool> wide: root.width > 900px;
     property <bool> told: root.page.held.text != "";

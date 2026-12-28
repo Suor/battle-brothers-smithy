@@ -579,6 +579,19 @@ impl App {
                 drop(s);
                 self.ask(ids, deed);
             }
+            "switch held" => {
+                let ids = self.state.borrow().held_ids();
+                self.ask(ids, Deed::English);
+            }
+            _ if id.starts_with("changes ") => {
+                self.open(id["changes ".len()..].into());
+                // The page has to be laid out first.
+                let ui = self.ui().as_weak();
+                let to_changes = move || {
+                    let _ = ui.upgrade().map(|ui| ui.invoke_page_to_changes());
+                };
+                Timer::single_shot(Duration::from_millis(50), to_changes);
+            }
             _ if id.starts_with("cancel ") => self.cancel(&id["cancel ".len()..]),
             _ if id.starts_with("tidy ") => {
                 // No name of a file has a slash.
