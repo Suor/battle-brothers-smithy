@@ -274,7 +274,8 @@ impl State {
     fn version_there(&self, id: &str) -> String {
         let star = if self.installed.is_modified(id) { "*" } else { "" };
         self.installed.version(id).map_or(String::new(), |v| {
-            format!("{v}{star}{}", self.tongue(self.installed.speaks_russian(id, &self.catalog)))
+            let in_russian = self.installed.speaks_russian(id, &self.catalog);
+            format!("{v}{star}{}", self.tongue_of(id, in_russian))
         })
     }
 
@@ -287,22 +288,32 @@ impl State {
         }
     }
 
+    /// None of a library nobody has translated: a player reads nothing of it.
+    fn tongue_of(&self, id: &str, in_russian: bool) -> &str {
+        let is_wordless = |m: &Mod| is_library(m) && m.releases().all(|r| r.russian.is_none());
+        match self.catalog.get(id).is_some_and(is_wordless) {
+            true => "",
+            false => self.tongue(in_russian),
+        }
+    }
+
     fn is_in_russian(&self, id: &str, r: &Release) -> bool {
         r.is_russian_build() || self.catalog.speaks_russian(id, Some(r))
     }
 
     /// Whether the release is in the language the user has all in.
     fn fits(&self, id: &str, r: &Release) -> bool {
-        self.is_in_russian(id, r) == self.catalog.russian
+        self.tongue_of(id, self.is_in_russian(id, r)).is_empty()
     }
 
     fn told(&self, id: &str, r: &Release) -> String {
-        format!("{}{}", r.version, self.tongue(self.is_in_russian(id, r)))
+        format!("{}{}", r.version, self.tongue_of(id, self.is_in_russian(id, r)))
     }
 
     fn told_there(&self, id: &str) -> String {
         let version = self.installed.version(id).unwrap_or_default();
-        format!("{version}{}", self.tongue(self.installed.speaks_russian(id, &self.catalog)))
+        let in_russian = self.installed.speaks_russian(id, &self.catalog);
+        format!("{version}{}", self.tongue_of(id, in_russian))
     }
 
     /// Of a mod or a part of the translation, when something is being done with it.
