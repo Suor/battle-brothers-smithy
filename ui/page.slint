@@ -74,25 +74,27 @@ component LanguageView inherits Text {
     wrap: word-wrap;
 }
 
-component IconLink inherits HorizontalLayout {
+component IconLink inherits TouchArea {
     in property <image> icon;
     in property <string> text;
-    callback clicked();
-    spacing: Gap.small;
-    VerticalLayout {
-        alignment: center;
-        Image {
-            width: Sizes.icon;
-            height: Sizes.icon;
-            source: root.icon;
-            image-fit: contain;
-            colorize: link.color;
+    mouse-cursor: pointer;
+    HorizontalLayout {
+        spacing: Gap.small;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: Sizes.icon;
+                height: Sizes.icon;
+                source: root.icon;
+                image-fit: contain;
+                colorize: word.color;
+            }
         }
-    }
-    link := Link {
-        text: root.text;
-        color: self.hovered ? Rim.hot : Skin.sheeted ? Rim.title : Rim.new;
-        clicked => { root.clicked(); }
+        word := Text {
+            text: root.text;
+            color: root.has-hover ? Rim.hot : Skin.sheeted ? Rim.title : Rim.new;
+            vertical-alignment: center;
+        }
     }
 }
 
