@@ -951,6 +951,12 @@ impl State {
                 notices.insert(0, Notice { coming: true, ..n });
             }
         }
+        let clear = match self.kept_size {
+            0 => String::new(),
+            _ if self.running.is_some() => String::new(),
+            size => format!("{} {}", self.say("Очистить", "Clear"), size_text(size, ru)),
+        };
+        ui.set_clear_removed(clear.into());
         ui.set_notices(model(notices));
         ui.set_summary(model(self.summary().iter().map(|line| line.as_str().into())));
     }
@@ -1409,7 +1415,13 @@ impl State {
                 index: index.map_or(-1, |i| i as i32),
                 name: name.into(),
                 version: match m {
-                    Some(_) => format!("{}{}", r.version, self.tongue(r.in_russian)).into(),
+                    Some(m) => {
+                        // With a build in Russian the language tells which of the two it is.
+                        let is_translated = m.russian_build().is_none()
+                            && self.catalog.speaks_russian(&r.id, None);
+                        let tongue = self.tongue_of(&r.id, r.in_russian || is_translated);
+                        format!("{}{tongue}", r.version).into()
+                    }
                     None => r.version.as_str().into(),
                 },
                 note: self.note_of_removed(&r).into(),

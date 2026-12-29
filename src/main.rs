@@ -103,6 +103,7 @@ struct State {
     zips: Vec<Zip>,
     /// Taken away from the game, the last ones first.
     kept: Vec<(PathBuf, Zip)>,
+    kept_size: u64,
     installed: Installed,
     /// Of the game's translation.
     texts: There,
@@ -374,6 +375,7 @@ impl App {
             let zips = data.as_ref().map_or(Ok(vec![]), |d| game::zips(d, &home));
             let texts = data.as_ref().and_then(|d| game::texts(d, &home).ok()).unwrap_or_default();
             let kept = game::removed(&home).unwrap_or_default();
+            let kept_size = game::removed_size(&home);
             later(move |app| {
                 {
                     let mut s = app.state.borrow_mut();
@@ -383,6 +385,7 @@ impl App {
                     s.speak();
                     s.scan_failure = zips.as_ref().err().map(|e| Failure::Disk(e.to_string()));
                     s.kept = kept;
+                    s.kept_size = kept_size;
                     s.texts = texts;
                     s.set_zips(zips.unwrap_or_default());
                 }
@@ -581,6 +584,7 @@ impl App {
                 drop(s);
                 self.ask(ids, deed);
             }
+            "clear removed" => self.clear_removed(),
             "switch held" => {
                 let ids = self.state.borrow().held_ids();
                 self.ask(ids, Deed::English);
@@ -801,6 +805,19 @@ impl App {
         if moved {
             self.scan(|_| {});
         }
+    }
+
+    fn clear_removed(&self) {
+        // One that runs puts there or takes from there.
+        if self.state.borrow().running.is_some() {
+            return;
+        }
+        if let Err(e) = game::clear_removed(&self.home) {
+            let mut s = self.state.borrow_mut();
+            s.failed.clear();
+            s.trouble = Failure::Disk(e.to_string()).text(s.settings.ru);
+        }
+        self.scan(|_| {});
     }
 
     /// Brings the catalog and the pictures anew.
@@ -1043,6 +1060,7 @@ fn main() -> Result<(), slint::PlatformError> {
         scan_failure: None,
         zips: vec![],
         kept: vec![],
+        kept_size: 0,
         installed: Installed::default(),
         texts: There::default(),
         section: "home",

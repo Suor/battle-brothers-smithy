@@ -130,12 +130,28 @@ component Folded inherits VerticalLayout {
     // What a search finds isn't kept folded.
     in property <bool> searched;
     in-out property <bool> opened;
+    // The button by the title, "" for none.
+    in property <string> button;
+    callback clicked();
     property <bool> open: root.opened || root.searched;
-    if root.mods.length > 0: Link {
+    if root.mods.length > 0: HorizontalLayout {
         height: 48px;
-        text: (root.open ? "▼  " : "►  ") + root.title + ": " + root.mods.length;
-        quiet: true;
-        clicked => { root.opened = !root.opened; }
+        // To where the buttons in the rows end.
+        padding-right: Gap.small;
+        Link {
+            horizontal-stretch: 1;
+            text: (root.open ? "▼  " : "►  ") + root.title + ": " + root.mods.length;
+            quiet: true;
+            clicked => { root.opened = !root.opened; }
+        }
+        // It is for all, not for those found.
+        if root.button != "" && !root.searched: VerticalLayout {
+            alignment: center;
+            Button {
+                text: root.button;
+                clicked => { root.clicked(); }
+            }
+        }
     }
     for m in root.open ? root.mods : []: OwnedView {
         mod: m;
@@ -149,6 +165,7 @@ export component ModsView inherits Rectangle {
     in property <[Owned]> libraries;
     in property <[Owned]> strangers;
     in property <[Owned]> gone;
+    in property <string> clear-removed;
     in property <string> nothing;
     // The way out of having nothing, "" for none.
     in property <string> way;
@@ -223,6 +240,8 @@ export component ModsView inherits Rectangle {
                 searched: root.query != "";
                 doubled: root.doubled;
                 opened: true;
+                button: root.clear-removed;
+                clicked => { root.answer("clear removed"); }
             }
             Folded {
                 title: Tr.s("Библиотеки", "Libraries");

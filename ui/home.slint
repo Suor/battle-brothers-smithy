@@ -132,11 +132,28 @@ component SummaryView inherits VerticalLayout {
     }
 }
 
+component ClearView inherits HorizontalLayout {
+    in property <string> button;
+    callback clicked();
+    spacing: Gap.mid;
+    Text {
+        text: Tr.s("Удалённые и заменённые моды", "Removed and replaced mods");
+        font-size: Sizes.text;
+        color: Skin.dim;
+        vertical-alignment: center;
+    }
+    Button {
+        text: root.button;
+        clicked => { root.clicked(); }
+    }
+}
+
 // All that wants the user's hand at once; with nothing of it, only the way into the game.
 export component HomeView inherits Rectangle {
     in property <[Notice]> notices;
     in property <[string]> summary;
     in property <[Update]> updates;
+    in property <string> clear-removed;
     out property <bool> quiet: root.notices.length == 0 && root.updates.length == 0;
     out property <length> top: 132px;
     callback play();
@@ -159,6 +176,11 @@ export component HomeView inherits Rectangle {
         SummaryView {
             lines: root.summary;
             align: center;
+        }
+        if root.clear-removed != "": ClearView {
+            alignment: center;
+            button: root.clear-removed;
+            clicked => { root.answer("clear removed"); }
         }
     }
     if !root.quiet: Rectangle {
@@ -226,6 +248,12 @@ export component HomeView inherits Rectangle {
             }
             for u in root.updates: UpdateView {
                 update: u;
+            }
+            if root.clear-removed != "": ClearView {
+                alignment: end;
+                padding-right: Gap.mid;
+                button: root.clear-removed;
+                clicked => { root.answer("clear removed"); }
             }
         }
     }

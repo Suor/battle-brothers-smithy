@@ -30,6 +30,8 @@ export component Launcher inherits Window {
     in property <[Owned]> libraries;
     in property <[Owned]> strangers;
     in property <[Owned]> gone;
+    // The button to delete them for good, "" for none.
+    in property <string> clear-removed;
     in property <string> switch-all;
     in property <string> no-owned;
     // The id for `answer` and the button.
@@ -247,6 +249,7 @@ export component Launcher inherits Window {
                 notices: root.notices;
                 summary: root.summary;
                 updates: root.updates;
+                clear-removed: root.clear-removed;
                 play => { root.play(); }
                 answer(id) => { root.answer(id); }
                 update-all => { root.update-all(); }
@@ -258,6 +261,7 @@ export component Launcher inherits Window {
                 libraries: root.libraries;
                 strangers: root.strangers;
                 gone: root.gone;
+                clear-removed: root.clear-removed;
                 switch-all: root.switch-all;
                 nothing: root.no-owned;
                 way: root.no-owned-way;

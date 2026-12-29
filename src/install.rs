@@ -186,6 +186,10 @@ mod tests {
         run(&job(back, &t), &t, &shop).unwrap();
         assert_eq!(data(&t), named(&[("big-2.zip", "big 2"), ("lib-1.zip", "lib 1"), mine]));
         assert_eq!(t.files("home/replaced"), named(&[(&old, "big 1")]));
+        assert_eq!(game::removed_size(&t.path("home")), 5);
+        game::clear_removed(&t.path("home")).unwrap();
+        assert_eq!((t.files("home/replaced"), game::removed_size(&t.path("home"))), (vec![], 0));
+        game::clear_removed(&t.path("home")).unwrap();
     }
 
     #[test]

@@ -251,6 +251,26 @@ pub fn removed(home: &Path) -> io::Result<Vec<(PathBuf, Zip)>> {
     Ok(found)
 }
 
+/// Of all that is taken away: the game's translation and fonts too.
+pub fn removed_size(home: &Path) -> u64 {
+    fn size(dir: &Path) -> u64 {
+        let files = fs::read_dir(dir).into_iter().flatten().flatten();
+        files.map(|f| match f.file_type() {
+            Ok(t) if t.is_dir() => size(&f.path()),
+            _ => f.metadata().map_or(0, |m| m.len()),
+        }).sum()
+    }
+    size(&home.join("replaced"))
+}
+
+/// Deletes them for good.
+pub fn clear_removed(home: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(home.join("replaced")) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
 pub fn is_steams(data: &Path) -> bool {
     data.iter().any(|d| d.eq_ignore_ascii_case("steamapps"))
 }
