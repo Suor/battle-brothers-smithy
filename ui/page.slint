@@ -246,6 +246,18 @@ component PanelView inherits Framed {
     }
 }
 
+// What is on the page, on a sheet of its own.
+component SheetView inherits Rectangle {
+    if Skin.sheeted: Sheet {
+        // Its shadow and teeth are out of the way of the padding.
+        x: -6px;
+        y: 0;
+        width: parent.width + 12px;
+        height: parent.height;
+    }
+    @children
+}
+
 component NameView inherits HorizontalLayout {
     in property <Page> page;
     in property <length> size;
@@ -303,6 +315,9 @@ export component PageView inherits Rectangle {
         && (Skin.layout == "" || Skin.layout == "left");
     property <length> panel: root.paneled ? 330px : 0px;
     property <length> main: root.room - (root.paneled ? root.panel + Gap.edge : 0px);
+    // Of texts.
+    property <length> column: root.sided ? root.room - root.aside - Gap.edge
+        : min(root.main, 860px);
     background: Skin.sheeted ? transparent : Skin.page;
     scroll := Scroll {
         width: root.width;
@@ -439,14 +454,7 @@ export component PageView inherits Rectangle {
                     }
                 }
             }
-            Rectangle {
-                if Skin.sheeted: Sheet {
-                    // Its shadow and teeth are out of the way of the padding.
-                    x: -6px;
-                    y: 0;
-                    width: parent.width + 12px;
-                    height: parent.height;
-                }
+            if root.has-text || root.has-shots || root.paneled || !root.has-changes: SheetView {
                 HorizontalLayout {
                     padding: Gap.edge;
                     spacing: Gap.edge;
@@ -469,17 +477,10 @@ export component PageView inherits Rectangle {
                                 view(i) => { root.view(i); }
                             }
                             VerticalLayout {
-                                width: root.sided ? root.room - root.aside - Gap.edge
-                                    : min(root.main, 860px);
+                                width: root.column;
                                 alignment: start;
-                                spacing: Gap.edge;
                                 Words {
                                     blocks: root.page.blocks;
-                                }
-                                if root.sided && root.has-changes: ChangesView {
-                                    page: root.page;
-                                    asked: root.asked;
-                                    reveal(y) => { root.reveal(y); }
                                 }
                             }
                             if root.sided && Skin.layout == "": ShotsView {
@@ -490,15 +491,6 @@ export component PageView inherits Rectangle {
                                 view(i) => { root.view(i); }
                             }
                         }
-                        if !root.sided && root.has-changes: HorizontalLayout {
-                            alignment: start;
-                            ChangesView {
-                                width: min(root.main, 860px);
-                                page: root.page;
-                                asked: root.asked;
-                                reveal(y) => { root.reveal(y); }
-                            }
-                        }
                     }
                     if root.paneled: VerticalLayout {
                         width: root.panel;
@@ -507,6 +499,18 @@ export component PageView inherits Rectangle {
                             page: root.page;
                             to-changes => { root.asked += 1; }
                         }
+                    }
+                }
+            }
+            if root.has-changes: SheetView {
+                HorizontalLayout {
+                    padding: Gap.edge;
+                    alignment: start;
+                    ChangesView {
+                        width: root.column;
+                        page: root.page;
+                        asked: root.asked;
+                        reveal(y) => { root.reveal(y); }
                     }
                 }
             }
