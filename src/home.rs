@@ -53,8 +53,10 @@ impl Default for Settings {
     }
 }
 
+/// Mods' zips to look into.
+pub const ZIPS: &str = "zips";
 /// What a server gives again.
-const CACHE: [&str; 3] = ["downloads", "catalog", "pictures"];
+const CACHE: [&str; 4] = ["downloads", ZIPS, "catalog", "pictures"];
 
 pub fn cache_size(home: &Path) -> u64 {
     let files = CACHE.iter().flat_map(|d| fs::read_dir(home.join(d))).flatten().flatten();
@@ -62,7 +64,7 @@ pub fn cache_size(home: &Path) -> u64 {
 }
 
 pub fn purge(home: &Path, but_downloads: bool) {
-    for dir in &CACHE[but_downloads as usize..] {
+    for dir in &CACHE[if but_downloads { 2 } else { 0 }..] {
         // What is held by something stays, and is counted.
         let _ = fs::remove_dir_all(home.join(dir));
     }

@@ -102,6 +102,12 @@ component AboutView inherits HorizontalLayout {
     in property <Page> page;
     callback to-changes();
     spacing: Gap.edge;
+    // The first one, not to move the others by its percents.
+    if root.page.zip != "": IconLink {
+        icon: @image-url("icons/zip.svg");
+        text: root.page.zip;
+        clicked => { Jobs.open-zip(root.page.index); }
+    }
     if root.page.github != "": IconLink {
         icon: @image-url("icons/github.svg");
         text: "GitHub";
@@ -231,6 +237,11 @@ component PanelView inherits Framed {
             text: "Nexus";
             horizontal-alignment: left;
             clicked => { Platform.open-url(root.page.nexus); }
+        }
+        if root.page.zip != "": Link {
+            text: root.page.zip;
+            horizontal-alignment: left;
+            clicked => { Jobs.open-zip(root.page.index); }
         }
     }
 }

@@ -46,7 +46,7 @@ use slint::{
 use source::{Build, Source};
 use std::{
     cell::{Cell, OnceCell, RefCell},
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     fs,
     path::{Path, PathBuf},
     sync::{
@@ -145,6 +145,8 @@ struct State {
     engine_offered: Option<Build>,
     engine: Option<Engine>,
     engine_coming: Option<Arc<AtomicBool>>,
+    /// Mods whose zips are downloaded to be opened, with percents.
+    opening: HashMap<String, u64>,
     engine_trouble: String,
 }
 
@@ -654,6 +656,58 @@ impl App {
         self.show();
     }
 
+    /// The one in the game, else the one offered.
+    fn open_zip(&self, id: String) {
+        let s = self.state.borrow();
+        let there = s.data.as_ref().and_then(|d| Some(d.join(s.installed.zip_of(&id)?)));
+        if let Some(zip) = there {
+            drop(s);
+            return self.zip_came(&id, Ok(zip));
+        }
+        let Some(m) = s.catalog.get(&id).filter(|_| !s.opening.contains_key(&id)) else { return };
+        let (file, source) = (s.offered(m).file.clone(), s.source.clone());
+        drop(s);
+        self.show_opening(&id, 0);
+        let dir = self.home.join(home::ZIPS);
+        thread::spawn(move || {
+            let (come, told) = (Cell::new(0), Cell::new(0));
+            let got = source.file_to(&dir, &file, &|n| {
+                come.set(come.get() + n);
+                let percent = come.get() * 100 / file.size.max(1);
+                if percent > told.replace(percent) {
+                    let id = id.clone();
+                    later(move |app| app.show_opening(&id, percent));
+                }
+                true
+            });
+            // Kept under its sum, but programs tell a zip by its name.
+            let named = got.and_then(|kept| {
+                let named = dir.join(&file.name);
+                fs::copy(kept, &named)?;
+                Ok(named)
+            });
+            later(move |app| {
+                app.state.borrow_mut().opening.remove(&id);
+                app.zip_came(&id, named);
+            });
+        });
+    }
+
+    fn show_opening(&self, id: &str, percent: u64) {
+        self.state.borrow_mut().opening.insert(id.into(), percent);
+        self.state.borrow().turn(&self.ui());
+    }
+
+    fn zip_came(&self, id: &str, zip: Result<PathBuf, Failure>) {
+        if let Err(why) = zip.and_then(|zip| Ok(game::open(&zip)?)) {
+            let mut s = self.state.borrow_mut();
+            s.failed.clear();
+            let ru = s.settings.ru;
+            s.trouble = format!("{}: {}", s.catalog.name_of(id, ru), why.text(ru));
+        }
+        self.show();
+    }
+
     /// The catalog with the mods of the author.
     fn show_by(&self, author: &str) {
         let ui = self.ui();
@@ -754,7 +808,7 @@ impl App {
         {
             let s = self.state.borrow();
             // What is being downloaded is there.
-            home::purge(&self.home, s.running.is_some());
+            home::purge(&self.home, s.running.is_some() || !s.opening.is_empty());
             self.pictures.renew(s.source.clone());
         }
         self.open_settings();
@@ -913,6 +967,7 @@ fn on(ui: &Launcher) {
     jobs.on_cancel(|i| run(|app| app.cancel(&app.id_at(i))));
     jobs.on_by(|author| run(|app| app.show_by(&author)));
     jobs.on_open(|i| run(|app| app.open(app.id_at(i))));
+    jobs.on_open_zip(|i| run(|app| app.open_zip(app.id_at(i))));
     jobs.on_follow(|link| {
         let is_mod = !link.contains("://");
         run(|app| {
@@ -1011,6 +1066,7 @@ fn main() -> Result<(), slint::PlatformError> {
         engine_offered: None,
         engine: engine::there(&home),
         engine_coming: None,
+        opening: HashMap::new(),
         engine_trouble: String::new(),
     };
     let app = Box::leak(Box::new(App {

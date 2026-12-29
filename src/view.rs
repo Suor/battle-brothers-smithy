@@ -328,7 +328,7 @@ impl State {
     }
 
     /// The version to put or to update to.
-    fn offered<'a>(&'a self, m: &'a Mod) -> &'a Release {
+    pub fn offered<'a>(&'a self, m: &'a Mod) -> &'a Release {
         self.installed.pick(m, "", &self.catalog).unwrap_or(&m.release)
     }
 
@@ -1730,7 +1730,17 @@ impl State {
             wide_rows: model(shot_rows(&shapes, wide)),
             nexus: url(&m.links.nexus),
             github: url(&m.links.github),
+            zip: self.zip_text(&m.id).into(),
         });
+    }
+
+    /// For developers only.
+    pub fn zip_text(&self, id: &str) -> String {
+        match self.opening.get(id) {
+            _ if !self.settings.dev => String::new(),
+            Some(percent) => format!("zip {percent}%"),
+            None => "zip".into(),
+        }
     }
 
     pub fn problem_text(&self, p: &Problem, plan: &Plan) -> String {

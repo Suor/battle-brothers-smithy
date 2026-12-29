@@ -183,15 +183,20 @@ impl Installed {
 
     /// When those zips are taken away.
     fn version_without(&self, id: &str, gone: &[Taken]) -> Option<&str> {
-        self.newest(id, gone).map(|k| k.1.as_str())
+        self.newest(id, gone).map(|(_, k)| k.1.as_str())
     }
 
-    fn newest(&self, id: &str, gone: &[Taken]) -> Option<&Known> {
+    fn newest(&self, id: &str, gone: &[Taken]) -> Option<&(Zip, Known)> {
         let newest = |a: &&(Zip, Known), b: &&(Zip, Known)| {
             compare(&a.1.1, &b.1.1).unwrap_or(Ordering::Equal).then(a.1.2.cmp(&b.1.2))
         };
         let left = |(z, _): &&(Zip, Known)| !gone.iter().any(|t| t.zip == z.name);
-        self.mods.get(id)?.iter().filter(left).max_by(newest).map(|(_, k)| k)
+        self.mods.get(id)?.iter().filter(left).max_by(newest)
+    }
+
+    /// Of its version there.
+    pub fn zip_of(&self, id: &str) -> Option<&str> {
+        self.newest(id, &[]).map(|(z, _)| z.name.as_str())
     }
 
     /// Whether it is neither its author's nor ours.
@@ -283,7 +288,7 @@ impl Installed {
     }
 
     fn has_older(&self, id: &str, r: &Release) -> bool {
-        self.newest(id, &[]).is_some_and(|k| is_older(k, r))
+        self.newest(id, &[]).is_some_and(|(_, k)| is_older(k, r))
     }
 
     pub fn is_in_russian(&self, id: &str) -> bool {
@@ -959,6 +964,9 @@ mod tests {
         all.sort();
         assert_eq!(all, [("lib", "1.6"), ("mine", "3")]);
         assert_eq!((at.is_modified("lib"), at.name_of("mine")), (true, Some("The mine")));
+        assert_eq!((at.zip_of("lib"), at.zip_of("hooks")), (Some("a.zip"), None));
+        let two = Installed::new(&[own("a.zip", &["lib 1.6"]), own("b.zip", &["lib 1.5"])], &c);
+        assert_eq!(two.zip_of("lib"), Some("a.zip"));
         assert_eq!(told(&Plan::install(&["lib"], &at, &c), &c), told_of(&["hooks"], &[], &[]));
         let old = Installed::new(&[own("a.zip", &["hooks 20"])], &c);
         let plan = Plan::install(&["hooks"], &old, &c);

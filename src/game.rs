@@ -272,7 +272,12 @@ pub fn start(mut command: Command) -> io::Result<()> {
 /// Shows the dir in the system's file manager.
 pub fn show_dir(dir: &Path) -> io::Result<()> {
     fs::create_dir_all(dir)?;
-    start(opener(dir))
+    open(dir)
+}
+
+/// By the system's own program for it.
+pub fn open(path: &Path) -> io::Result<()> {
+    start(opener(path))
 }
 
 /// Starts the game: by Steam when it is Steam's.
