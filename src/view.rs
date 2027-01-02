@@ -1598,7 +1598,7 @@ impl State {
         let newer = m.others.iter().map(|r| r.version.as_str()).find(is_newer);
         // Said by the buttons already.
         let told = !self.language_there(m, &self.held()).text.is_empty();
-        Some(match newer.filter(|_| !told) {
+        Some(match newer.filter(|_| !told && !self.installed.is_translated(&m.id)) {
             Some(v) => format!("{text}, новая {v} en ещё не переведена"),
             None => text.into(),
         })

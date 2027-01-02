@@ -10,8 +10,8 @@ pub struct Registered {
     /// "" when the code counts it.
     pub version: String,
     pub name: String,
-    /// Whether the zip has Rosetta's Russian for it.
-    pub russian: bool,
+    /// Ids of all the mods its zip has Rosetta's Russian for.
+    pub russian: Vec<String>,
 }
 
 /// A script larger than this registers nothing.
@@ -32,9 +32,11 @@ pub fn read(path: &Path) -> Vec<Registered> {
     };
     let is_first = |n: &str| n.contains("mods_preload/");
     let first = texts(&is_first);
-    let russian = translated(&texts(&|n| n.ends_with("ru.nut")), &first);
+    // Who translates other mods names scripts after them
+    let for_rosetta = first.iter().any(|t| t.contains("mod_rosetta"));
+    let russian = translated(&texts(&|n| for_rosetta || n.ends_with("ru.nut")), &first);
     let mark = |mut found: Vec<Registered>| {
-        found.iter_mut().for_each(|r| r.russian = russian.contains(&r.id));
+        found.iter_mut().for_each(|r| r.russian = russian.clone());
         found
     };
     let found = registered(&first, &[]);
@@ -102,7 +104,7 @@ fn registered(first: &[String], others: &[String]) -> Vec<Registered> {
             match found.iter_mut().find(|r| r.id == id) {
                 Some(r) if r.version.is_empty() => r.version = version,
                 Some(_) => {}
-                None => found.push(Registered { id, version, name, russian: false }),
+                None => found.push(Registered { id, version, name, russian: vec![] }),
             }
         }
     }
@@ -255,6 +257,25 @@ mod tests {
         assert_eq!(of("::A.ID", r#"lang = "ru""#), ["mod_a"]);
         assert_eq!(of(r#""mod_b""#, r#"lang = "ru""#), ["mod_b"]);
         assert_eq!(of("::A.ID", r#"lang = "de""#), [""; 0]);
+    }
+
+    #[test]
+    fn translates_other_mods() {
+        let dir = crate::testing::Temp::new();
+        let told = |needs: &str| {
+            let path = dir.path("a.zip");
+            let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+            let first = format!(r#"::Hooks.register("mod_a", "1", "A").require("{needs}");"#);
+            let pairs = r#"local rosetta = {mod = {id = "mod_b", version = "2"}, lang = "ru"}"#;
+            for (name, text) in [("scripts/!mods_preload/a.nut", &first[..]), ("a/b.nut", pairs)] {
+                zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+                std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap();
+            read(&path).remove(0).russian
+        };
+        assert_eq!(told("mod_rosetta >= 0.7.0"), ["mod_b"]);
+        assert_eq!(told("mod_msu"), [""; 0]);
     }
 
     #[test]

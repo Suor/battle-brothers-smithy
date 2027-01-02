@@ -179,7 +179,7 @@ mod tests {
         let one = |m: &str| {
             let (id, version) = m.split_once(' ').unwrap();
             let (id, version) = (id.into(), version.into());
-            Registered { id, version, name: String::new(), russian: false }
+            Registered { id, version, name: String::new(), russian: vec![] }
         };
         let mods = mods.split(", ").filter(|m| !m.is_empty()).map(one).collect();
         Zip { name: name.into(), sha: sha(name), mods, packed: 0 }

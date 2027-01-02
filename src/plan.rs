@@ -7,7 +7,7 @@ use crate::{
 };
 use std::{
     cmp::{Ordering, Reverse},
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     path::PathBuf,
 };
 
@@ -19,6 +19,9 @@ pub struct Installed {
     pub unknown: Vec<Zip>,
     /// Ids of mods and the unknown zips that look like them.
     alike: HashMap<String, String>,
+    /// Ids of mods with Rosetta's Russian in the zips made for that. They don't become Russian
+    /// builds: an update leaves them translated.
+    translated: BTreeSet<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -134,7 +137,7 @@ fn in_zip(zip: &Zip, catalog: &Catalog) -> Vec<Known> {
     let met = catalog.known.get(&zip.sha);
     let is_russian = met.is_some_and(|k| k.3) || zip.name.to_lowercase().contains("russian");
     // By Rosetta it speaks the language of the game
-    let speaks = |r: &Registered| met.is_none() && catalog.russian && r.russian;
+    let speaks = |r: &Registered| met.is_none() && catalog.russian && r.russian.contains(&r.id);
     let listed = |id: &str| catalog.get(id).is_some();
     let several = zip.mods.iter().filter(|r| listed(&r.id)).count() > 1;
     if let Some(k) = met.filter(|_| !several) {
@@ -176,6 +179,14 @@ impl Installed {
             for k in known {
                 found.mods.entry(k.0.clone()).or_default().push((zip.clone(), k));
             }
+        }
+        if catalog.russian && found.mods.contains_key("mod_rosetta") {
+            // Others may have Russian only for what they add to a mod
+            let is_for_that = |r: &&Registered| {
+                catalog.get(&r.id).is_some_and(|m| catalog.only_translates(m))
+            };
+            let all = zips.iter().flat_map(|z| &z.mods).filter(is_for_that);
+            found.translated.extend(all.flat_map(|r| r.russian.iter().cloned()));
         }
         found
     }
@@ -307,6 +318,16 @@ impl Installed {
         self.mods.get(id).into_iter().flatten().any(|(_, k)| k.3)
     }
 
+    /// The same or translated by another mod there.
+    fn is_read_in_russian(&self, id: &str) -> bool {
+        self.is_in_russian(id) || self.is_translated(id)
+    }
+
+    /// By another mod there, whether the catalog knows of that or not.
+    pub fn is_translated(&self, id: &str) -> bool {
+        self.translated.contains(id)
+    }
+
     pub fn is_zip_in_russian(&self, id: &str, zip: &str) -> bool {
         self.mods.get(id).into_iter().flatten().any(|(z, k)| z.name == zip && k.3)
     }
@@ -333,7 +354,7 @@ impl Installed {
 
     /// Whether the mod there speaks Russian: is a build in it or is translated by others there.
     pub fn speaks_russian(&self, id: &str, catalog: &Catalog) -> bool {
-        self.is_in_russian(id)
+        self.is_read_in_russian(id)
             || catalog.speaks_russian(id, None)
                 && catalog.get(id).is_none_or(|m| self.lack_to_translate(m, catalog).is_none())
     }
@@ -341,7 +362,7 @@ impl Installed {
     /// Mods that stay in English though there is a translation, by what it lacks to work.
     pub fn untranslated(&self, catalog: &Catalog) -> Vec<(String, Vec<String>)> {
         let mut found: Vec<(String, Vec<String>)> = vec![];
-        let is_english = |m: &&Mod| !self.is_absent(&m.id) && !self.is_in_russian(&m.id);
+        let is_english = |m: &&Mod| !self.is_absent(&m.id) && !self.is_read_in_russian(&m.id);
         for m in catalog.mods.iter().filter(|m| catalog.russian && !m.part).filter(is_english) {
             let Some(lack) = self.lack_to_translate(m, catalog) else { continue };
             match found.iter_mut().find(|(id, _)| id == lack) {
@@ -402,14 +423,14 @@ impl Installed {
 
     /// The build in Russian to put in place of the one in English, but not an older one.
     pub fn in_russian<'a>(&self, m: &'a Mod, catalog: &Catalog) -> Option<&'a Release> {
-        let there = self.version(&m.id).filter(|_| !self.is_in_russian(&m.id))?;
+        let there = self.version(&m.id).filter(|_| !self.is_read_in_russian(&m.id))?;
         let is_older = |r: &&Release| compare(&r.version, there) == Some(Ordering::Less);
         m.russian_build().filter(|r| catalog.russian && !is_older(r))
     }
 
     /// The build in Russian of a mod in English, when it is older and those there work with it.
     pub fn older_in_russian<'a>(&self, m: &'a Mod, catalog: &Catalog) -> Option<&'a Release> {
-        let there = self.version(&m.id).filter(|_| !self.is_in_russian(&m.id))?;
+        let there = self.version(&m.id).filter(|_| !self.is_read_in_russian(&m.id))?;
         let old = m.russian_build().filter(|_| catalog.russian)?;
         let fits = |user: &Mod| {
             let there = self.version(&user.id);
@@ -993,7 +1014,7 @@ mod tests {
         let one = |s: &&str| {
             let (id, version) = s.split_once(' ').unwrap();
             let name = format!("The {id}");
-            Registered { id: id.into(), version: version.into(), name, russian: false }
+            Registered { id: id.into(), version: version.into(), name, russian: vec![] }
         };
         Zip { name: name.into(), sha: "?".into(), mods: mods.iter().map(one).collect(), packed: 0 }
     }
@@ -1018,13 +1039,49 @@ mod tests {
     #[test]
     fn someones_own_build_with_russian_inside() {
         let mut zip = own("lib.zip", &["lib 1.6"]);
-        zip.mods[0].russian = true;
+        zip.mods[0].russian = vec!["lib".into()];
         let mut c = shop();
         let told = [true, false].map(|ru| {
             c.speak(ru);
             Installed::new(std::slice::from_ref(&zip), &c).is_in_russian("lib")
         });
         assert_eq!(told, [true, false]);
+    }
+
+    #[test]
+    fn translated_by_another_mod() {
+        let russian = Some(Russian { by: vec![], machine: false });
+        let ids = ["a", "b", "known", "texts", "other"];
+        let mut c = catalog(&ids.map(|id| entry(id, "2", "content", "", "")), &[]);
+        c.mods[2].release.russian = Some(Russian { by: vec!["texts".into()], machine: false });
+        for (i, version) in [(0, "1"), (1, "2")] {
+            let release = c.mods[i].release.clone();
+            let build = Release { version: version.into(), russian: russian.clone(), ..release };
+            c.mods[i].others.push(build);
+        }
+        let [texts, other] = ["texts", "other"].map(|id| {
+            let mut zip = own(&format!("{id}.zip"), &[&format!("{id} 2")]);
+            zip.mods[0].russian = vec!["a".into(), "b".into()];
+            zip
+        });
+        let of = |id: &str| own(&format!("{id}.zip"), &[&format!("{id} 2")]);
+        let rosetta = own("rosetta.zip", &["mod_rosetta 1"]);
+        let mut told = |zips: &[Zip], ru| {
+            c.speak(ru);
+            let there = Installed::new(zips, &c);
+            ["a", "b"].map(|id| {
+                let m = c.get(id).unwrap();
+                let build = there.in_russian(m, &c).or(there.older_in_russian(m, &c));
+                (there.speaks_russian(id, &c), build.map(|r| r.version.clone()))
+            })
+        };
+        let english = [(false, Some("1".into())), (false, Some("2".into()))];
+        assert_eq!(told(&[of("a"), of("b")], true), english);
+        assert_eq!(told(&[of("a"), of("b"), texts.clone()], true), english);
+        assert_eq!(told(&[of("a"), of("b"), other, rosetta.clone()], true), english);
+        let all = [of("a"), of("b"), texts, rosetta];
+        assert_eq!(told(&all, true), [(true, None), (true, None)]);
+        assert_eq!(told(&all, false), [(false, None), (false, None)]);
     }
 
     #[test]
@@ -1159,7 +1216,7 @@ mod tests {
                 id: id.to_string(),
                 version: version.to_string(),
                 name: String::new(),
-                russian: false,
+                russian: vec![],
             };
             Zip { name: name.into(), sha: name.into(), mods: mods.iter().map(one).collect(), packed: 0 }
         };
@@ -1223,7 +1280,7 @@ mod tests {
                 id: id.to_string(),
                 version: "2".into(),
                 name: String::new(),
-                russian: false,
+                russian: vec![],
             };
             Zip { name: name.into(), sha: name.into(), mods: ids.iter().map(one).collect(), packed: 0 }
         };
