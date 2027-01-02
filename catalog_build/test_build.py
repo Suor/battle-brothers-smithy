@@ -312,8 +312,8 @@ def test_translated_by_others(tmp_path):
     (tmp_path / "files").mkdir()
     for id, text in texts.items():
         make_zip(tmp_path / f"files/{id}.zip", id, "1", text)
-    mods = [{"id": id, "version": "1", "russian": None, "others": [], "file": {"sha256": id}}
-            for id in texts]
+    mods = [{"id": id, "version": "1", "russian": None, "others": [], "reqs": [],
+             "file": {"sha256": id}} for id in texts]
     lc.add_russian(mods, {id: {} for id in texts}, {}, tmp_path)
     by = lambda id: {"by": [id], "machine": False}
     assert {m["id"]: m["russian"] for m in mods} == {
@@ -348,6 +348,29 @@ def test_russian_builds_and_what_they_need(tmp_path):
         "mod_big": [("1", [["mod_art", ">=1,<2"], ["mod_modern_hooks", ""]],
                      {"by": [], "machine": True})],
         "mod_art": [("1", [["mod_modern_hooks", ""]], None)]}
+
+
+def test_last_versions_others_work_with(tmp_path, capsys):
+    (tmp_path / "files").mkdir()
+    for name, *args in (("big-2", "mod_big", "2", "", "mod_art <= 1"), ("art-1", "mod_art", "1")):
+        make_zip(tmp_path / f"{name}.zip", *args)
+    old = {"mod_big": store.zip_entry("mod_big", tmp_path / "big-2.zip"),
+           "mod_art": store.zip_entry("mod_art", tmp_path / "art-1.zip")}
+    asked = []
+
+    def last(id, spec):
+        asked.append((id, spec))
+        return id in old and (old[id], old[id].version, f"{id}.zip")
+    reqs = {"mod_user": [["mod_big", "<=2"], ["mod_none", ">1"], ["mod_gone", "<1"]],
+            "mod_big": [["mod_art", ">=2"]], "mod_art": [], "mod_gone": []}
+    mods = [{"id": id, "version": "3", "reqs": r, "others": []} for id, r in reqs.items()]
+    lc.add_needed(mods, last, tmp_path)
+    assert asked == [("mod_big", "<=2"), ("mod_gone", "<1"), ("mod_art", "<=1")]
+    assert {m["id"]: [(r["version"], r["file"]["name"]) for r in m["others"]] for m in mods} == {
+        "mod_user": [], "mod_big": [("2", "mod_big.zip")], "mod_art": [("1", "mod_art.zip")],
+        "mod_gone": []}
+    warnings = [s for s in capsys.readouterr().err.splitlines() if s.startswith("WARNING")]
+    assert warnings == ["WARNING mod_user 3: no mod_gone <1"]
 
 
 def test_russian_of_a_pack_apart(tmp_path):

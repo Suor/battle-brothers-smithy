@@ -384,12 +384,51 @@ impl Installed {
             fits(has, spec) || all.any(|v| fits(v, spec) && is_newer(v, has))
         };
         let mut all: Vec<_> = m.releases().filter(|r| fits(&r.version, spec)).collect();
+        let goes = |r: &&Release| {
+            let is_older = self.version(&m.id).is_some_and(|v| is_newer(v, &r.version));
+            !is_older && self.refusing(m, r, catalog).is_none()
+        };
+        if all.len() > 1 && all.iter().any(goes) {
+            all.retain(goes);
+        }
         // Who plays it in English has no use for an older one in Russian.
         if self.version(&m.id).is_some() && !self.is_in_russian(&m.id) {
             all.sort_by_key(|r| Reverse(key(&r.version)));
         }
         let met = all.iter().find(|r| r.reqs.iter().all(is_met));
         met.or(all.first()).copied()
+    }
+
+    /// The mod there that doesn't work with the release, nor does any newer version of it.
+    fn refusing<'a>(&self, m: &Mod, r: &Release, catalog: &'a Catalog) -> Option<&'a Mod> {
+        let refuses = |user: &&Mod| {
+            let of_it = |u: &Release| u.reqs.iter().position(|(id, _)| *id == m.id);
+            if user.releases().all(|u| of_it(u).is_none()) {
+                return false;
+            }
+            let Some(there) = self.version(&user.id) else { return false };
+            let may_be = |u: &&Release| {
+                compare(&u.version, there) != Some(Ordering::Less)
+                    && (u.version == there || u.russian.is_some() || !self.waits(&user.id, catalog))
+            };
+            let fits = |u: &Release| {
+                let spec = of_it(u).map_or("", |i| self.asked(&user.id, &u.reqs[i].1));
+                matches(&r.version, spec) != Some(false)
+            };
+            let mut all = user.releases().filter(may_be).peekable();
+            all.peek().is_some() && !all.any(fits)
+        };
+        catalog.mods.iter().find(refuses)
+    }
+
+    /// The newest version of the mod there, when it isn't on offer, and the mod that refuses it.
+    pub fn refused<'a>(&self, m: &'a Mod, catalog: &'a Catalog) -> Option<(&'a str, &'a Mod)> {
+        let is_newer = |v: &str| compare(&m.release.version, v) == Some(Ordering::Greater);
+        let offered = self.pick(m, "", catalog)?;
+        if !self.version(&m.id).is_some_and(is_newer) || !is_newer(&offered.version) {
+            return None;
+        }
+        self.refusing(m, &m.release, catalog).map(|by| (m.release.version.as_str(), by))
     }
 
     /// Whether it is updated only when translated.
@@ -404,7 +443,7 @@ impl Installed {
         // One in Russian is on offer as any other.
         let offered = self.pick(m, "", catalog).filter(is_newer);
         let is_offered = offered.is_some_and(|r| r.russian.is_some());
-        m.english().filter(is_newer).filter(|_| !is_offered)
+        m.english().filter(is_newer).filter(|r| !is_offered && r.russian.is_none())
     }
 
     pub fn held(&self, catalog: &Catalog) -> Vec<Held> {
@@ -832,6 +871,42 @@ mod tests {
         };
         let put = ["big", "art_part", "lib from 1.4"];
         assert_eq!(told(&plan, &c), told_of(&put, &["lib.zip 1.4"], &[lacks]));
+    }
+
+    #[test]
+    fn an_update_is_the_last_that_others_there_work_with() {
+        let c = |user_new: &str| {
+            let old = |v: &str| catalog(&[entry("big", v, "", "", "")], &[]).mods.remove(0).release;
+            let mut c = catalog(
+                &[entry("big", "3", "overhaul", "", ""), entry("user", "1", "", "big<=2", "")],
+                &[("big", "1"), ("user", "0.9")],
+            );
+            c.mods[0].others = vec![old("2"), old("1")];
+            if !user_new.is_empty() {
+                let newer = entry("user", "2", "", user_new, "");
+                let newer = catalog(&[newer], &[]).mods.remove(0).release;
+                c.mods[1].others = vec![std::mem::replace(&mut c.mods[1].release, newer)];
+            }
+            c
+        };
+        let of = |c: &Catalog, zips: &[(&str, &str)]| {
+            let zip = |(id, v): &(&str, &str)| own(&format!("{id}.zip"), &[&format!("{id} {v}")]);
+            let usual = |z: &(&str, &str)| Zip { sha: sha(&body(z.0, z.1)), ..zip(z) };
+            let at = Installed::new(&zips.iter().map(usual).collect::<Vec<_>>(), c);
+            let plan = Plan::install(&["big"], &at, c);
+            let refused = at.refused(&c.mods[0], c).map(|(v, by)| format!("{v} by {}", by.id));
+            (versions(&plan, c), plan.problems.len(), refused)
+        };
+        let put = |v: &str| vec![format!("big {v}")];
+        let refused = Some("3 by user".to_string());
+        let held = c("");
+        assert_eq!(of(&held, &[("big", "1")]), (put("3"), 0, None));
+        assert_eq!(of(&held, &[("big", "1"), ("user", "1")]), (put("2"), 0, refused.clone()));
+        assert_eq!(of(&held, &[("big", "1"), ("user", "0.9")]), (put("2"), 0, refused.clone()));
+        assert_eq!(of(&held, &[("big", "2"), ("user", "1")]), (vec![], 0, refused));
+        assert_eq!(of(&held, &[("big", "3"), ("user", "1")]), (vec![], 1, None));
+        // The user can be updated too.
+        assert_eq!(of(&c("big>=3"), &[("big", "1"), ("user", "1")]), (put("3"), 1, None));
     }
 
     #[test]

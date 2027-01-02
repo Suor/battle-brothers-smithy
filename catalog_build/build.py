@@ -626,6 +626,24 @@ def release(e, version, build, name, out, more={}):
     }
 
 
+def add_needed(mods, last, out):
+    """Puts to the others the last versions that mods not ready for the newest ones work with.
+    last: (id, spec) -> the entry, its version and file name, or None."""
+    by_id = {m["id"]: m for m in mods}
+    queue = [(m["id"], m) for m in mods]
+    for by, r in queue:
+        for id, spec in r["reqs"]:
+            if id not in by_id or any(store.match(has["version"], spec)
+                                      for has in [by_id[id], *by_id[id]["others"]]):
+                continue
+            if not (found := last(id, spec)):
+                warn(f"{by} {r['version']}: no {id} {spec}")
+                continue
+            e, version, name = found
+            by_id[id]["others"].append(release(e, version, None, name, out))
+            queue.append((id, by_id[id]["others"][-1]))
+
+
 def add_russian(mods, infos, old, out):
     """Tells of each mod what its newest version is translated by. When it isn't: puts its last
     Russian build to the others, and the versions of mods that build needs."""
@@ -644,8 +662,15 @@ def add_russian(mods, infos, old, out):
             continue
         if is_own(id):
             m["russian"] = {"by": [ROSETTA], "machine": False}
+            for r in m["others"]:
+                if ru.translates(path(r)):
+                    r["russian"] = m["russian"]
         elif by := next((t for t, ids in foreign.items() if id in ids), None):
             m["russian"] = {"by": [by], "machine": False}
+            spec = dict(by_id[by]["reqs"]).get(id, "")
+            for r in m["others"]:
+                if store.match(r["version"], spec):
+                    r["russian"] = m["russian"]
         elif (needs := infos[id].get("russian", {})) is not False:
             if last := next((b for b in old.get(id, ()) if b[1]), None):
                 e, _, machine = last
@@ -688,7 +713,7 @@ def main(out, refresh, pages_too):
                         [e for e in st.entries if e.source == "local"], BUILDS)
     early = {id: store.zip_entry(id, p) for p in EARLY.glob("*.zip")
              for id, _ in store.read_zip(p)["ids"]}
-    mods, others, known, in_russian = [], {}, {}, {}
+    mods, others, known, in_russian, usual = [], {}, {}, {}, {}
     for id in ids:
         info = infos[id]
         page = pages.get(str(info.get("nexus")))
@@ -698,7 +723,8 @@ def main(out, refresh, pages_too):
         else:
             plain = [e for e in found if not language(e.name)
                      and e.version not in info.get("skip", ())]
-            authors = newest(plain, origins, ("discord",) if "discord" in info else ())
+            usual[id] = plain, origins, ("discord",) if "discord" in info else ()
+            authors = newest(*usual[id])
             in_russian[id] = sorted((e for e in found if language(e.name) == "ru"),
                                     key=lambda e: origins[e.sha][1], reverse=True)
         e = next((e for e in st.entries if e.id == id and e.name == info.get("release")), authors)
@@ -784,6 +810,12 @@ def main(out, refresh, pages_too):
     for id, entries in ru.apart(loncher, LONCHER_ZIPS, zips, BUILDS / "apart").items():
         if not any(is_ru for _, is_ru, _ in old.get(id, ())):
             old[id] = entries + old.get(id, [])
+
+    def last(id, spec):
+        all, *more = usual.get(id, ((), {}))
+        if e := newest([e for e in all if store.match(e.version, spec)], *more):
+            return e, known[e.sha][1], origins[e.sha][0] if e.sha in origins else e.name
+    add_needed(mods, last, out)
     add_russian(mods, infos, old, out)
     urls = github_urls(st)
     for m in mods:

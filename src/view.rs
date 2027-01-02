@@ -568,7 +568,13 @@ impl State {
             waiting if !waiting.is_empty() => waiting,
             _ if !self.other_language(m).0.is_empty() => self.other_language(m).0,
             _ if self.installed.is_modified(&m.id) => self.modified().into(),
-            _ => String::new(),
+            _ => match self.installed.refused(m, &self.catalog) {
+                Some((version, by)) => {
+                    let not_for = self.say("пока не подходит моду", "isn't supported yet by");
+                    format!("{version} {not_for} {}", by.name(self.settings.ru))
+                }
+                None => String::new(),
+            },
         }
     }
 
