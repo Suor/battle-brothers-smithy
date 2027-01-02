@@ -1,5 +1,5 @@
 //! Frames: made smaller, packed by H.264 and back.
-use crate::net::{Net, Reel, Video};
+use super::net::{Net, Reel, Video};
 use fast_image_resize::{
     FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer, images::{Image, ImageRef},
 };
@@ -164,7 +164,7 @@ pub fn send(net: Net, video: Video, shots: Arc<Slot<Shot>>, stop: Arc<AtomicBool
     let start = Instant::now();
     let mut pace = Pace { bits: m.most / 2, most: m.most, least: m.least, changed: start };
     #[cfg(feature = "trial")]
-    let mut meter = crate::trial::Meter::new(format!("sent {video:?}"));
+    let mut meter = super::trial::Meter::new(format!("sent {video:?}"));
     while !stop.load(Relaxed) {
         let began = Instant::now();
         if let Some(new) = shots.take(STILL) {
@@ -266,7 +266,7 @@ fn unpack(from: Receiver<Option<Vec<u8>>>, place: &Place, show: &dyn Fn(Option<P
     let mut whole = vec![];
     let mut next = from.recv().ok();
     #[cfg(feature = "trial")]
-    let mut meter = crate::trial::Meter::new("shown".into());
+    let mut meter = super::trial::Meter::new("shown".into());
     while let Some(frame) = next.take() {
         let behind = from.try_recv().ok();
         match frame {

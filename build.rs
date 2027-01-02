@@ -7,6 +7,13 @@ fn main() {
         // Windows 7 has neither, src/win7.rs stands in for them.
         println!("cargo::rustc-link-arg-bins=/DELAYLOAD:combase.dll");
         println!("cargo::rustc-link-arg-bins=/DELAYLOAD:api-ms-win-core-winrt-error-l1-1-0.dll");
+        // Of the streams, which aren't for it.
+        for dll in [
+            "api-ms-win-core-winrt-l1-1-0", "coremessaging", "d3d11", "mf", "mfplat",
+            "mfreadwrite", "mmdevapi", "ole32",
+        ] {
+            println!("cargo::rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
+        }
         println!("cargo::rustc-link-arg-bins=delayimp.lib");
         // Explorer and the taskbar take the first icon there
         let out = std::env::var("OUT_DIR").unwrap();

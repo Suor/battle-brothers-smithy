@@ -1,5 +1,5 @@
 //! Pictures in place of the screen and the camera, for trials with neither: SMITHY_TRIAL=1.
-use crate::video::{Shot, Slot};
+use super::video::{Shot, Slot};
 use std::{
     sync::{
         Arc,

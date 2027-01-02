@@ -58,8 +58,7 @@ export component SettingsView inherits Rectangle {
     background: Skin.id == "wood" || Skin.sheeted ? transparent : Skin.page;
     callback browse();
     in property <bool> dev;
-    // The engine and the streams.
-    in property <[Part]> extras;
+    in property <Part> engine;
     callback set-dev(bool);
     callback answer(string);
     // Seven clicks on the build open the developer's mode.
@@ -298,8 +297,8 @@ export component SettingsView inherits Rectangle {
                 height: 32px;
                 spacing: Gap.edge;
                 Text {
-                    text: Tr.s("Режим разработчика: в каталоге видны читы и инструменты",
-                        "Developer's mode: the catalog shows cheats and tools");
+                    text: Tr.s("Режим разработчика: есть стримы, читы, инструменты",
+                        "Developer's mode: with streams, cheats and tools");
                     color: Skin.text;
                     vertical-alignment: center;
                 }
@@ -308,8 +307,8 @@ export component SettingsView inherits Rectangle {
                     clicked => { root.set-dev(false); }
                 }
             }
-            for e in root.dev ? root.extras : []: PartView {
-                part: e;
+            if root.dev: PartView {
+                part: root.engine;
                 answer(id) => { root.answer(id); }
             }
         }

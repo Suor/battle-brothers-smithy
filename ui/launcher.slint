@@ -12,13 +12,14 @@ import { CatalogView } from "catalog.slint";
 import { PageView } from "page.slint";
 import { RussianView } from "russian.slint";
 import { SettingsView } from "settings.slint";
+import { Call, Share, Streams, StreamsView, Told } from "streams.slint";
 import { Viewer } from "viewer.slint";
 
-export { Act, Art, Block, Card, HeldBack, Jobs, Look, Mark, Notice, Owned, Page, Part, Pics,
-    Point, Row, Shot, Skin, Tab, Tr, Update }
+export { Act, Art, Block, Call, Card, HeldBack, Jobs, Look, Mark, Notice, Owned, Page, Part, Pics,
+    Point, Row, Share, Shot, Skin, Streams, Tab, Told, Tr, Update }
 
 export component Launcher inherits Window {
-    // "home", "mods", "catalog", "russian" or "settings"
+    // "home", "mods", "catalog", "russian", "settings" or "streams"
     in property <string> section: "home";
     in property <bool> page-open;
     in property <Page> page;
@@ -80,7 +81,7 @@ export component Launcher inherits Window {
     in property <string> settings-build;
     in property <string> settings-report;
     in property <bool> dev;
-    in property <[Part]> extras;
+    in property <Part> engine;
     callback set-dev(bool);
     in property <string> settings-ours;
     in property <[Look]> settings-looks;
@@ -115,11 +116,16 @@ export component Launcher inherits Window {
         keys.focus();
     }
     public function page-to-changes() { page-view.to-changes(); }
+    public function measure-streams() { streams.measure(); }
     public function list-to-top() { catalog.to-top(); }
     public function take-keys() {
         if (root.doubts.length > 0) { doubt.take(); } else { keys.focus(); }
     }
     changed columns => { root.regroup(); }
+
+    property <bool> streaming: root.section == "streams" && !root.page-open;
+    property <bool> on-line: root.streaming && Streams.open;
+    changed on-line => { if (!root.on-line) { root.full-screen = false; } }
 
     forward-focus: keys;
     title: Tr.name + Tr.s(": моды Battle Brothers", ": Battle Brothers mods");
@@ -129,7 +135,7 @@ export component Launcher inherits Window {
     min-width: 860px;
     min-height: 598px;
     no-frame: true;
-    resize-border-width: root.maximized ? 0px : 6px;
+    resize-border-width: root.maximized || root.full-screen ? 0px : 6px;
     property <length> top: title-bar.height;
     background: Skin.card;
     default-font-family: "FreeUniversal";
@@ -157,6 +163,11 @@ export component Launcher inherits Window {
             if (root.viewed >= 0) {
                 return viewer.key(e.text) ? accept : reject;
             }
+            if (root.on-line
+                && (e.text == Key.F11 || (e.text == Key.Escape && root.full-screen))) {
+                root.full-screen = !root.full-screen;
+                return accept;
+            }
             if (e.text == Key.Escape && root.page-open) {
                 root.back();
                 return accept;
@@ -179,7 +190,7 @@ export component Launcher inherits Window {
                 return accept;
             }
             if (!e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta
-                && e.text >= "1" && e.text <= "5") {
+                && e.text >= "1" && e.text <= "6") {
                 nav.pick(e.text.to-float() - 1);
                 return accept;
             }
@@ -210,6 +221,9 @@ export component Launcher inherits Window {
             updates: root.updates.length;
             mods: root.installed;
             listed: root.listed;
+            // Whoever joins is seen without the mode too.
+            streams: root.dev || Streams.open;
+            live: Streams.open;
             go(s) => {
                 // Else a search left behind would take the keys.
                 keys.focus();
@@ -226,7 +240,7 @@ export component Launcher inherits Window {
             background: Skin.sheeted ? Over.veil : Skin.shade;
             Shadow { y: parent.height; }
         }
-        if Skin.sheeted && !root.page-open: Sheet {
+        if Skin.sheeted && !root.page-open && !root.streaming: Sheet {
             x: place.x - Gap.small;
             y: place.head > 0px ? place.head : place.y - Gap.small;
             width: place.width + 2 * Gap.small;
@@ -310,7 +324,7 @@ export component Launcher inherits Window {
                 build: root.settings-build;
                 report: root.settings-report;
                 dev: root.dev;
-                extras: root.extras;
+                engine: root.engine;
                 set-dev(dev) => { root.set-dev(dev); }
                 answer(id) => { root.answer(id); }
                 ours: root.settings-ours;
@@ -368,6 +382,16 @@ export component Launcher inherits Window {
             }
         }
     }
+    streams := StreamsView {
+        visible: root.streaming;
+        x: root.full-screen ? 0px : nav.width;
+        y: root.full-screen ? 0px : root.top;
+        width: root.width - self.x;
+        height: root.height - self.y;
+        full: root.full-screen;
+        switch-full => { root.full-screen = !root.full-screen; }
+        left => { keys.focus(); }
+    }
     viewer := Viewer {
         visible: root.viewed >= 0;
         y: root.top;
@@ -415,7 +439,7 @@ export component Launcher inherits Window {
         }
     }
     // The edge the system no longer draws.
-    if !root.maximized: Rectangle {
+    if !root.maximized && !root.full-screen: Rectangle {
         border-width: 1px;
         border-color: black;
     }

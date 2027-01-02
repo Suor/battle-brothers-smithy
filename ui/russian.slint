@@ -35,8 +35,8 @@ export component PartView inherits Framed {
         }
         if root.busy: ProgressView {
             act: root.part.act;
-            text: root.part.come != "" ? root.part.come : Jobs.text;
-            progress: root.part.come != "" ? root.part.progress : Jobs.progress;
+            text: root.part.id == "engine" ? Jobs.engine-text : Jobs.text;
+            progress: root.part.id == "engine" ? Jobs.engine-progress : Jobs.progress;
             cancel => { root.answer("cancel " + root.part.id); }
         }
         if !root.busy && root.part.removable: VerticalLayout {

@@ -88,7 +88,7 @@ fn filled() -> Launcher {
     ui.set_parts(model(vec![part.clone(), part.clone()]));
     ui.set_page(page());
     ui.set_dev(true);
-    ui.set_extras(model(vec![part.clone(), part]));
+    ui.set_engine(part);
     ui.set_settings_games(model(vec!["/game".into()]));
     ui.set_settings_kept("/kept".into());
     ui.set_settings_build("Build 1".into());
@@ -198,6 +198,7 @@ fn edges_are_on_the_same_lines() {
                 ("catalog", "CatalogView", ["CardView", "Field"]),
                 ("russian", "RussianView", ["Button", "Field"]),
                 ("settings", "SettingsView", ["Field", "PartView"]),
+                ("streams", "StreamsView", ["Framed", "Framed"]),
                 ("page", "PageView", ["PageButtons", "ShotsView"]),
             ] {
                 ui.set_section(id.into());

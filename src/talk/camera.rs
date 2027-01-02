@@ -1,5 +1,5 @@
 //! The first camera there is.
-use crate::video::{Shot, Slot};
+use super::video::{Shot, Slot};
 use nokhwa::{
     Camera,
     pixel_format::RgbFormat,

@@ -1,5 +1,6 @@
 //! By the desktop's portal: it asks what to show, a screen or a window, and PipeWire brings it.
-use crate::{
+use super::{
+    STUCK,
     sound::system::is_over,
     video::{FPS, Shot, Slot},
 };
@@ -53,6 +54,10 @@ pub fn start(
     thread::spawn(move || {
         let why = RUNTIME.block_on(async {
             let proxy = Screencast::new().await?;
+            // So it is when it has started before the desktop's own part, and stays so.
+            if proxy.get_property::<u32>("AvailableCursorModes").await.is_ok_and(|m| m == 0) {
+                return Ok(Some(STUCK.to_string()));
+            }
             let session = proxy.create_session(Default::default()).await?;
             let what = SelectSourcesOptions::default()
                 .set_cursor_mode(CursorMode::EMBEDDED)

@@ -1,5 +1,5 @@
 //! Sounds: taken from the microphone and from the other programs, packed by Opus, and played.
-use crate::net::{Net, Voice};
+use super::net::{Net, Voice};
 use opus::{Application, Bitrate, Channels, Decoder, Encoder};
 use sonora::{
     AudioProcessing, Config, StreamConfig,

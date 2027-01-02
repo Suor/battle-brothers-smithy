@@ -3,7 +3,7 @@ use crate::{
     Act, Art, Block, Card, HeldBack, Launcher, Mark, Notice, Owned, Page, Point, Row, Server, Shot,
     Part, Renewal, ShotRow, State, Tab, Update,
     catalog::{Block as Text, Mod, Release, dlc_name, spec_text},
-    dates, engine, game,
+    dates, game,
     jobs::{Deed, Running, Task, doubts, language},
     plan::{Held, Plan, Problem, Removed, State as Has},
     skin,
@@ -11,7 +11,7 @@ use crate::{
     translation::{self, State as Texts},
     versions::{compare, matches},
 };
-use slint::{Model, ModelRc, SharedString, StyledText, VecModel};
+use slint::{ModelRc, SharedString, StyledText, VecModel};
 use std::{cmp::{Ordering, Reverse}, iter};
 
 /// Ids of the catalog's categories to pick and their names; the others are only among all.
@@ -268,7 +268,7 @@ impl State {
         self.show_updates(ui);
         self.show_parts(ui);
         self.show_cards(ui);
-        self.show_extras(ui);
+        self.show_engine_part(ui);
     }
 
     fn version_there(&self, id: &str) -> String {
@@ -382,7 +382,7 @@ impl State {
         let translation = about.translation.as_ref().map(|v| {
             format!("{} {v}", self.say("русификатор", "Russian translation")).trim_end().into()
         });
-        let engine = self.extras[0].there.as_ref().filter(|_| self.settings.dev);
+        let engine = self.engine.as_ref().filter(|_| self.settings.dev);
         let engine = engine.map(|e| format!("{} {}", self.say("движок", "engine"), e.version));
         let shop = about.shop.map(String::from);
         let game: Vec<_> = [game, shop, translation, engine].into_iter().flatten().collect();
@@ -1034,26 +1034,11 @@ impl State {
         self.settings.dev || !is_cheat(m)
     }
 
-    pub fn show_extras(&self, ui: &Launcher) {
+    fn show_engine_part(&self, ui: &Launcher) {
         ui.set_dev(self.settings.dev);
-        let parts = [self.extra_part(0), self.extra_part(1)];
-        let shown = ui.get_extras();
-        // The same rows, for a button not to lose the mouse while another is downloaded.
-        if shown.row_count() == parts.len() {
-            for (i, part) in parts.into_iter().enumerate() {
-                shown.set_row_data(i, part);
-            }
-        } else {
-            ui.set_extras(model(parts.to_vec()));
-        }
-    }
-
-    fn extra_part(&self, i: usize) -> Part {
-        let extra = &self.extras[i];
-        let is_stream = engine::EXTRAS[i] == engine::STREAM;
-        let offered = extra.offered.as_ref();
-        let state = match (&extra.there, offered) {
-            _ if !extra.trouble.is_empty() => extra.trouble.clone(),
+        let offered = self.engine_offered.as_ref();
+        let state = match (&self.engine, offered) {
+            _ if !self.engine_trouble.is_empty() => self.engine_trouble.clone(),
             (Some(e), _) => format!("{} {}", self.say("Стоит", "Installed"), e.version),
             (None, Some(b)) => {
                 let size = size_text(b.file.size, self.settings.ru);
@@ -1064,42 +1049,30 @@ impl State {
                 self.say("Для этой системы сборки нет", "There is no build for this system").into()
             }
         };
-        let button = match (&extra.there, offered) {
-            (Some(_), _) if is_stream => self.say("Открыть", "Open"),
+        let button = match (&self.engine, offered) {
             (_, None) => "",
             (None, _) => self.say("Поставить", "Install"),
             (Some(e), Some(b)) if e.sha256 != b.file.sha256 => self.say("Обновить", "Update"),
             _ => "",
         };
-        let act = match (&extra.coming, &extra.there) {
+        let act = match (&self.engine_coming, &self.engine) {
             (Some(_), _) => Act::Busy,
             (_, Some(_)) => Act::There,
             _ => Act::Install,
         };
-        let (name, text) = if is_stream {
-            (self.say("Стримы", "Streams"), self.say(
-                "Звонок по коду: экран, камера, звук и микрофон.",
-                "A call by a code: screen, camera, sound, microphone.",
-            ))
-        } else {
-            ("modern-bb-engine", self.say(
+        ui.set_engine(Part {
+            id: "engine".into(),
+            name: "modern-bb-engine".into(),
+            text: self.say(
                 "Новый движок игры. Пока он стоит, «Играть» запускает его.",
                 "A new engine of the game. While it is installed, Play runs it.",
-            ))
-        };
-        let size = offered.map_or(1, |b| b.file.size.max(1));
-        Part {
-            id: engine::EXTRAS[i].into(),
-            name: name.into(),
-            text: text.into(),
+            ).into(),
             state: state.into(),
-            bad: !extra.trouble.is_empty(),
+            bad: !self.engine_trouble.is_empty(),
             act,
             button: button.into(),
-            removable: extra.there.is_some(),
-            come: self.come_text(extra.come, size).into(),
-            progress: extra.come as f32 / size as f32,
-        }
+            removable: self.engine.is_some(),
+        });
     }
 
     fn show_parts(&self, ui: &Launcher) {
@@ -1159,7 +1132,6 @@ impl State {
                 act,
                 button: button.into(),
                 removable: id != "fonts" && there != Texts::Absent,
-                ..Default::default()
             }
         });
         ui.set_parts(model(parts));

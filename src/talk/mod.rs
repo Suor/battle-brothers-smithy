@@ -1,33 +1,16 @@
-#![windows_subsystem = "windows"]
 //! Two show each other their screens and cameras, and hear each other.
 
 mod camera;
-// Of the launcher, whose settings and looks are ours too.
-#[allow(dead_code)]
-#[path = "../../src/home.rs"]
-mod home;
 mod net;
 #[cfg_attr(windows, path = "screen_windows.rs")]
 #[cfg_attr(not(windows), path = "screen_linux.rs")]
 mod screen;
-#[path = "../../src/single.rs"]
-mod single;
-#[allow(dead_code)]
-#[path = "../../src/skin.rs"]
-mod skin;
 mod sound;
-#[cfg(test)]
-#[allow(dead_code)]
-#[path = "../../src/temp.rs"]
-mod testing;
 #[cfg(feature = "trial")]
 mod trial;
 mod video;
-#[allow(dead_code)]
-#[path = "../../src/window.rs"]
-mod window;
 
-use home::Settings;
+use crate::{Call, Launcher, Share, Streams, Told, Tr, home};
 use net::{Event, Net, Video, Voice};
 use serde::{Deserialize, Serialize};
 use slint::{ComponentHandle, Image, VecModel, Weak};
@@ -35,7 +18,7 @@ use sound::{Mixer, system::Running};
 use std::{
     cell::{OnceCell, RefCell},
     io::Write,
-    path::PathBuf,
+    path::{Path, PathBuf},
     rc::Rc,
     sync::{
         Arc, Mutex,
@@ -47,18 +30,14 @@ use std::{
 };
 use video::{Pixels, Place, Scaler, Shot, Slot};
 
-slint::include_modules!();
-/// As the launcher's files call it.
-use Stream as Launcher;
-
 thread_local! {
-    static APP: OnceCell<&'static App> = const { OnceCell::new() };
+    static TALK: OnceCell<&'static Talk> = const { OnceCell::new() };
 }
 
 /// Runs in the window's thread.
-fn later(what: impl FnOnce(&'static App) + Send + 'static) {
+fn later(what: impl FnOnce(&'static Talk) + Send + 'static) {
     let _ = slint::invoke_from_event_loop(move || {
-        if let Some(app) = APP.with(|a| a.get().copied()) {
+        if let Some(app) = TALK.with(|a| a.get().copied()) {
             what(app);
         }
     });
@@ -74,6 +53,9 @@ struct Kept {
 
 /// The notice that isn't a trouble.
 const LEFT: &str = "left";
+
+/// The system's screen sharing needs a restart.
+const STUCK: &str = "stuck";
 
 const SCREEN: usize = 0;
 const DESKTOP: usize = 1;
@@ -104,8 +86,8 @@ struct State {
     playing: Option<Running>,
 }
 
-struct App {
-    ui: Weak<Stream>,
+struct Talk {
+    ui: Weak<Launcher>,
     file: PathBuf,
     net: Net,
     mixer: Mixer,
@@ -116,7 +98,7 @@ struct App {
 }
 
 /// Gives the window only the last picture, however slow it is.
-fn shower(set: fn(&Stream, Image)) -> impl Fn(Option<Pixels>) + Send + 'static {
+fn shower(set: fn(&Streams, Image)) -> impl Fn(Option<Pixels>) + Send + 'static {
     let last: Arc<Mutex<Option<Option<Pixels>>>> = Arc::default();
     move |pixels| {
         if last.lock().unwrap().replace(pixels).is_some() {
@@ -125,14 +107,22 @@ fn shower(set: fn(&Stream, Image)) -> impl Fn(Option<Pixels>) + Send + 'static {
         let last = last.clone();
         later(move |app| {
             let Some(pixels) = last.lock().unwrap().take() else { return };
-            set(&app.ui(), pixels.map(Image::from_rgba8).unwrap_or_default());
+            set(&app.ui().global::<Streams>(), pixels.map(Image::from_rgba8).unwrap_or_default());
         });
     }
 }
 
-impl App {
-    fn ui(&self) -> Stream {
+impl Talk {
+    fn ui(&self) -> Launcher {
         self.ui.unwrap()
+    }
+
+    fn with<R>(&self, what: impl FnOnce(&Streams) -> R) -> R {
+        what(&self.ui().global::<Streams>())
+    }
+
+    fn call(&self) -> Call {
+        self.with(|ui| ui.get_call())
     }
 
     fn say(&self, ru: &str, en: &str) -> String {
@@ -140,21 +130,22 @@ impl App {
     }
 
     fn hear(&self, event: Event) {
-        let ui = self.ui();
+        let window = self.ui();
+        let ui = window.global::<Streams>();
         match event {
             Event::Online => ui.set_online(true),
             Event::Joined => {
                 self.mixer.clear();
-                ui.set_notice(Notice::default());
+                ui.set_told(Told::default());
                 ui.set_relayed(false);
-                ui.set_talk(Talk::On);
+                ui.set_call(Call::On);
                 self.play();
             }
             Event::Relayed(is) => ui.set_relayed(is),
-            Event::Lost => ui.set_talk(Talk::Lost),
+            Event::Lost => ui.set_call(Call::Lost),
             Event::Left | Event::Busy => {
                 // Both said and left here already
-                let was_on = ui.get_talk() != Talk::Idle;
+                let was_on = self.call() != Call::Idle;
                 self.over();
                 if matches!(event, Event::Busy) {
                     self.tell(
@@ -183,17 +174,13 @@ impl App {
     }
 
     fn tell(&self, text: String, button: String, id: &str) {
-        self.ui().set_notice(Notice {
-            text: text.into(),
-            button: button.into(),
-            id: id.into(),
-            bad: id != LEFT,
-        });
+        let (text, button, id, bad) = (text.into(), button.into(), id.into(), id != LEFT);
+        self.with(|ui| ui.set_told(Told { text, button, id, bad }));
     }
 
     /// Nothing that was shared goes to whoever joins next.
     fn over(&self) {
-        self.ui().set_talk(Talk::Idle);
+        self.with(|ui| ui.set_call(Call::Idle));
         self.state.borrow_mut().playing = None;
         for what in 0..4 {
             self.stop(what);
@@ -211,7 +198,7 @@ impl App {
         thread::spawn(move || {
             let got = sound::play(&mixer);
             later(move |app| match got {
-                Ok(running) if app.ui().get_talk() != Talk::Idle => {
+                Ok(running) if app.call() != Call::Idle => {
                     app.state.borrow_mut().playing = Some(running);
                 }
                 Ok(_) => {}
@@ -229,7 +216,8 @@ impl App {
     }
 
     fn join(&self) {
-        let ui = self.ui();
+        let window = self.ui();
+        let ui = window.global::<Streams>();
         let other = net::read_code(&ui.get_other());
         let Some(code) = other else {
             return self.tell(
@@ -248,8 +236,8 @@ impl App {
                 "",
             );
         }
-        ui.set_notice(Notice::default());
-        ui.set_talk(Talk::Calling);
+        ui.set_told(Told::default());
+        ui.set_call(Call::Calling);
         self.state.borrow_mut().kept.other = code.clone();
         let _ = home::save(&self.file, &self.state.borrow().kept);
         // The key takes a while to be made of the code.
@@ -263,10 +251,19 @@ impl App {
     }
 
     fn answer(&self, id: &str) {
-        self.ui().set_notice(Notice::default());
+        self.with(|ui| ui.set_told(Told::default()));
         match id {
             "join" => self.join(),
             "play" => self.play(),
+            #[cfg(target_os = "linux")]
+            STUCK => {
+                thread::spawn(|| {
+                    let _ = std::process::Command::new("systemctl")
+                        .args(["--user", "restart", "xdg-desktop-portal.service"])
+                        .status();
+                    later(|app| app.toggle(SCREEN));
+                });
+            }
             _ => {
                 if let Ok(what) = id.parse() {
                     self.toggle(what);
@@ -278,7 +275,8 @@ impl App {
     fn set_share(&self, what: usize, share: Share) {
         let mut s = self.state.borrow_mut();
         s.shares[what] = share;
-        self.ui().set_shares(Rc::new(VecModel::from(s.shares.to_vec())).into());
+        let shares = Rc::new(VecModel::from(s.shares.to_vec()));
+        self.with(|ui| ui.set_shares(shares.into()));
     }
 
     fn stop(&self, what: usize) {
@@ -289,7 +287,7 @@ impl App {
         };
         drop(sharing);
         if what == CAMERA {
-            self.ui().set_own(Image::default());
+            self.with(|ui| ui.set_own(Image::default()));
         }
         self.set_share(what, Share::Off);
     }
@@ -301,6 +299,14 @@ impl App {
         }
         self.stop(what);
         let Some(why) = why else { return };
+        if why == STUCK {
+            return self.tell(
+                self.say("Показ экрана в системе завис. Перезапуск прервёт его везде.",
+                    "The system's screen sharing is stuck. A restart stops it everywhere."),
+                self.say("Перезапустить", "Restart it"),
+                STUCK,
+            );
+        }
         self.note(&why);
         let failed = match what {
             SCREEN => self.say("Система не дала показать экран.",
@@ -416,51 +422,36 @@ impl App {
     }
 }
 
-/// The launcher's home, which it gives when it isn't the usual one.
-fn home_dir() -> PathBuf {
-    let mut args = std::env::args().skip(1);
-    while let Some(arg) = args.next() {
-        if arg == "--home" {
-            return args.next().map(PathBuf::from).unwrap_or_else(home::default_dir);
-        }
-    }
-    home::default_dir()
+/// Whether the system has all they need; it lacks the functions themselves otherwise.
+#[cfg(windows)]
+fn is_missing() -> bool {
+    use winreg::{RegKey, enums::HKEY_LOCAL_MACHINE};
+    let key = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+    let build = key.and_then(|k| k.get_value::<String, _>("CurrentBuildNumber"));
+    build.ok().and_then(|b| b.parse().ok()).is_none_or(|build: u32| build < 19041)
 }
 
-fn main() -> Result<(), slint::PlatformError> {
-    let launcher = home_dir();
-    // Apart from the program, which is replaced as a whole.
-    let home = launcher.join("talk");
-    let Some(mut single) = single::claim(&home) else { return Ok(()) };
-    let placer = window::Placer::default();
-    slint::BackendSelector::new()
-        .backend_name("winit".into())
-        .renderer_name("software".into())
-        .with_winit_custom_application_handler(placer.clone())
-        .select()?;
-    // The launcher's entry in the menu, for its icon.
-    #[cfg(target_os = "linux")]
-    let _ = slint::set_xdg_app_id("bbm-launcher");
-    let settings: Settings = home::read(&launcher.join("settings.json"));
-    let file = home.join("talk.json");
+#[cfg(not(windows))]
+fn is_missing() -> bool {
+    false
+}
+
+/// Goes online the first time; it lasts till the launcher closes.
+pub fn open(window: &Launcher, home: &Path) {
+    let ui = window.global::<Streams>();
+    if is_missing() {
+        return ui.set_missing(true);
+    }
+    if TALK.with(|t| t.get().is_some()) {
+        return;
+    }
+    let file = home.join("talk/talk.json");
     let mut kept: Kept = home::read(&file);
     if net::read_code(&kept.code).as_ref() != Some(&kept.code) {
         kept.code = net::new_code();
         let _ = home::save(&file, &kept);
     }
-
-    skin::load_fonts();
-    let ui = Stream::new()?;
-    *placer.0.borrow_mut() = Some((ui.as_weak(), None));
-    skin::load(&ui);
-    skin::wear(&ui, &settings.skin);
-    skin::set_buttons(&ui, &settings.buttons);
-    ui.global::<Tr>().set_ru(settings.ru);
-    let pics = ui.global::<Pics>();
-    let boards = skin::boards();
-    pics.on_boards(move |id, w, h| boards(&id, w, h));
-    pics.on_sheet(skin::sheet());
-    pics.on_icon(skin::icon());
     ui.set_code(net::show_code(&kept.code).into());
     if let Some(other) = net::read_code(&kept.other) {
         ui.set_other(net::show_code(&other).into());
@@ -469,8 +460,8 @@ fn main() -> Result<(), slint::PlatformError> {
     let mixer = Mixer::new();
     let places: [Arc<Place>; 3] = Default::default();
     let videos = [
-        video::receive(places[0].clone(), shower(Stream::set_screen)),
-        video::receive(places[1].clone(), shower(Stream::set_camera)),
+        video::receive(places[0].clone(), shower(|ui, image| ui.set_screen(image))),
+        video::receive(places[1].clone(), shower(|ui, image| ui.set_camera(image))),
     ];
     let net = {
         let (mixer, videos) = (mixer.clone(), Mutex::new(videos.clone()));
@@ -485,8 +476,8 @@ fn main() -> Result<(), slint::PlatformError> {
             event => later(move |app| app.hear(event)),
         })
     };
-    let app: &'static App = Box::leak(Box::new(App {
-        ui: ui.as_weak(),
+    let app: &'static Talk = Box::leak(Box::new(Talk {
+        ui: window.as_weak(),
         file,
         net,
         mixer,
@@ -494,31 +485,31 @@ fn main() -> Result<(), slint::PlatformError> {
         own: places[2].clone(),
         state: RefCell::new(State { kept, ..Default::default() }),
     }));
-    APP.with(|a| a.set(app).ok());
+    TALK.with(|a| a.set(app).ok());
     ui.on_placed(move |which, w, h| places[which as usize].set(w as u32, h as u32));
     ui.on_join(|| app.join());
     ui.on_leave(|| app.leave());
     ui.on_toggle(|what| app.toggle(what as usize));
     ui.on_answer(|id| app.answer(&id));
-    ui.on_leave_window(|| {
-        let _ = slint::quit_event_loop();
-    });
-    ui.window().on_close_requested(|| {
-        let _ = slint::quit_event_loop();
-        slint::CloseRequestResponse::HideWindow
-    });
-    #[cfg(windows)]
-    let _clock = window::keep_pace(&ui);
+    window.invoke_measure_streams();
     // Else a thread sleeps for half a frame longer than asked.
     #[cfg(windows)]
     unsafe {
         windows_sys::Win32::Media::timeBeginPeriod(1);
     }
-    single.listen(|token| later(move |app| single::show(&app.ui(), &token)));
-    ui.run()?;
-    drop(single);
-    // The other side learns of it at once.
-    app.leave();
-    thread::sleep(Duration::from_millis(200));
-    Ok(())
+}
+
+/// Hangs up, if there is someone.
+pub fn leave() {
+    if let Some(app) = TALK.with(|t| t.get().copied()) {
+        app.leave();
+    }
+}
+
+/// The other side learns of it at once.
+pub fn close() {
+    if TALK.with(|t| t.get().is_some_and(|app| app.call() != Call::Idle)) {
+        leave();
+        thread::sleep(Duration::from_millis(200));
+    }
 }

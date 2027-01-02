@@ -12,7 +12,7 @@ CACHE = $(HOME)/.cache/bbm-launcher
 # Else cargo takes the number of jobs from make
 JOBS = env -u MAKEFLAGS -u MFLAGS nice -n 10
 # The launcher tells when it was built
-fast build-fast build build-win7 stream stream-win: export BUILT := $(shell date "+%F %H:%M")
+fast build-fast build build-win7: export BUILT := $(shell date "+%F %H:%M")
 CRT = -C target-feature=+crt-static
 WIN7 = x86_64-win7-windows-msvc
 LINUX = x86_64-unknown-linux-gnu
@@ -74,25 +74,6 @@ win7: skin
 	cp $(CACHE)/target-win7/$(WIN7)/release/smithy.exe .
 	python3 publish.py windows smithy.exe
 
-# Two show each other their screens. Apart from the launcher, which brings it in the developer's
-# mode.
-STREAM = --manifest-path stream/Cargo.toml --profile fast -j $(or $(J),8)
-stream: skin
-	$(JOBS) cargo build $(STREAM) --target-dir $(CACHE)/target-stream
-	python3 publish.py stream linux $(CACHE)/target-stream/fast/smithy-stream "$(BUILT)"
-
-stream-win: skin
-	. ~/vm/win7/env.sh && export CARGO_HOME=~/.cargo && \
-		export CARGO_TARGET_X86_64_WIN7_WINDOWS_MSVC_RUSTFLAGS="$(CRT) $(REMAP)" && \
-		$(JOBS) cargo xwin build $(STREAM) -Z build-std=std,panic_abort --target $(WIN7) \
-		--target-dir $(CACHE)/target-stream-win
-	python3 publish.py stream windows \
-		$(CACHE)/target-stream-win/$(WIN7)/fast/smithy-stream.exe "$(BUILT)"
-
-test-stream: skin
-	$(JOBS) cargo test --manifest-path stream/Cargo.toml -j $(or $(J),8) \
-		--target-dir $(CACHE)/target-stream
-
 # BBM_CATALOG=https://... make release, with DRY=--dry-run nothing is published.
 # Not by GitHub Actions: skin/ is made of the game's art, which can't be in the repo.
 release: export REMAP = --remap-path-prefix=$(HOME)=/home
@@ -105,5 +86,4 @@ release:
 		$(CACHE)/target-win7/$(WIN7)/release/smithy.exe
 
 SHELL = /bin/bash
-.PHONY: stream stream-win test-stream
 .PHONY: run fast build-fast look build build-win7 test catalog win7 release

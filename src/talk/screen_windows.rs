@@ -1,5 +1,5 @@
 //! By Windows.Graphics.Capture: the main screen at once, with no questions.
-use crate::video::{FPS, Shot, Slot};
+use super::video::{FPS, Shot, Slot};
 use std::{
     sync::{
         Arc,

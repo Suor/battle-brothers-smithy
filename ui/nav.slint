@@ -7,6 +7,7 @@ component Item inherits Rectangle {
     in property <int> total;
     in property <int> more;
     in property <bool> selected;
+    in property <bool> live;
     callback clicked <=> area.clicked;
     height: 50px;
     border-radius: 4px;
@@ -46,6 +47,15 @@ component Item inherits Rectangle {
                 vertical-alignment: center;
             }
         }
+        if root.live: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: Over.good;
+            }
+        }
         if root.count > 0: VerticalLayout {
             alignment: center;
             Rectangle {
@@ -80,7 +90,16 @@ export component Nav inherits Rectangle {
         { id: "russian", name: Tr.s("Русификатор", "Russian") },
         { id: "settings", name: Tr.s("Настройки", "Settings") },
     ];
-    public function pick(i: int) { root.go(root.items[i].id); }
+    in property <bool> streams;
+    // Someone is on the line.
+    in property <bool> live;
+    public function pick(i: int) {
+        if (i < root.items.length) {
+            root.go(root.items[i].id);
+        } else if (root.streams) {
+            root.go("streams");
+        }
+    }
     callback play();
     callback language(bool);
     background: Rim.shade;
@@ -99,6 +118,12 @@ export component Nav inherits Rectangle {
             more: i.id == "mods" ? root.updates : 0;
             selected: root.section == i.id;
             clicked => { root.go(i.id); }
+        }
+        if root.streams: Item {
+            text: Tr.s("Стримы", "Streams");
+            live: root.live;
+            selected: root.section == "streams";
+            clicked => { root.go("streams"); }
         }
         Rectangle { vertical-stretch: 1; }
         HorizontalLayout {

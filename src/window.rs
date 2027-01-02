@@ -91,7 +91,7 @@ fn fit(kept: Option<Place>, work: Area, screens: &[Area], scale: f64) -> Place {
 /// The place to keep: of a maximized window only that it is.
 pub fn place(ui: &Launcher, before: Option<Place>) -> Option<Place> {
     let w = ui.window();
-    if w.is_minimized() {
+    if w.is_minimized() || w.is_fullscreen() {
         return before;
     }
     let (at, size) = (w.position(), w.size());
