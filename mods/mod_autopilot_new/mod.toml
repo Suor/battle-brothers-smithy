@@ -5,5 +5,5 @@ nexus = 675
 github = "Suor/battle-brothers-autopilot-new"
 name = "Автопилот New"
 summary = "Бойцы сами делают рутину в бою, а если захотите, то и весь бой проведут без вас."
-source = "dcc84e4abbbd"
+source = "c4fae77b2b91"
 banner = "autopilot-header.png"

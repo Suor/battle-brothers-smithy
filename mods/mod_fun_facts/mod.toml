@@ -4,6 +4,5 @@ fits = {add = true, remove = true, legends = true, reforged = true}
 nexus = 764
 banner = "fun-facts-header.png"
 name = "Забавные факты"
-summary = """\
-Помнит о ваших бойцах всё: кто сколько голов отрубил, кто обманул смерть и тому подобное."""
-source = "b9cbf709e0c4"
+summary = "Помнит о ваших бойцах всё: кто сколько голов отрубил, кто обманул смерть и тому подобное."
+source = "4b41b73be173"
