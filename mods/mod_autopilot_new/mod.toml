@@ -2,6 +2,7 @@ category = "helpers"
 added = 2026-12-24
 fits = {add = true, remove = true, legends = true, reforged = true}
 nexus = 675
+github = "Suor/battle-brothers-autopilot-new"
 name = "Автопилот New"
 summary = "Бойцы сами делают рутину в бою, а если захотите, то и весь бой проведут без вас."
 source = "dcc84e4abbbd"
