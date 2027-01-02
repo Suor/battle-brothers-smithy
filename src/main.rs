@@ -142,18 +142,27 @@ struct State {
     renewal: Option<Renewal>,
     /// To run it when the window closes.
     restarts: bool,
-    /// The engine: the one in the catalog, the one there, what stops its download and how it
-    /// failed.
-    engine_offered: Option<Build>,
-    engine: Option<Engine>,
-    engine_coming: Option<Arc<AtomicBool>>,
+    /// As in `engine::EXTRAS`.
+    extras: [Extra; 2],
     /// Mods whose zips are downloaded to be opened, with percents.
     opening: HashMap<String, u64>,
     /// Spare copies are about to be put away, once the game is closed.
     tidies: bool,
     /// Zips put away as spare copies, until the user has read of them.
     tidied: Vec<String>,
-    engine_trouble: String,
+}
+
+/// The engine or the streams.
+#[derive(Default)]
+struct Extra {
+    /// The one in the catalog.
+    offered: Option<Build>,
+    there: Option<Engine>,
+    /// Stops its download.
+    coming: Option<Arc<AtomicBool>>,
+    come: u64,
+    /// How the last download failed.
+    trouble: String,
 }
 
 /// What the command line sets in place of the settings, until the user sets another.
@@ -487,7 +496,7 @@ impl App {
         let Some(data) = data else { return self.go("settings") };
         let by_engine = {
             let s = self.state.borrow();
-            s.settings.dev && s.engine.is_some()
+            s.settings.dev && s.extras[0].there.is_some()
         };
         let played = match by_engine {
             true => engine::play(&self.home, &data),
@@ -509,75 +518,109 @@ impl App {
         }
         self.save_settings();
         self.show();
-        self.look_for_engine();
+        self.look_for_extras();
     }
 
-    fn look_for_engine(&self) {
+    fn look_for_extras(&self) {
         let s = self.state.borrow();
         if !s.settings.dev {
             return;
         }
         let source = s.source.clone();
         thread::spawn(move || {
-            let Ok(offered) = engine::offered(&source) else { return };
-            later(move |app| {
-                app.state.borrow_mut().engine_offered = offered;
-                app.show();
-            });
+            for (i, id) in engine::EXTRAS.into_iter().enumerate() {
+                let Ok(offered) = engine::offered(id, &source) else { return };
+                later(move |app| {
+                    let is_old = {
+                        let extra = &mut app.state.borrow_mut().extras[i];
+                        extra.offered = offered;
+                        let new = extra.offered.as_ref().map(|b| &b.file.sha256);
+                        extra.there.as_ref().is_some_and(|e| new.is_some_and(|n| *n != e.sha256))
+                    };
+                    app.show();
+                    // Both sides are to have the same.
+                    if is_old && id == engine::STREAM {
+                        app.put_extra(i);
+                    }
+                });
+            }
         });
     }
 
-    fn put_engine(&self) {
+    fn put_extra(&self, i: usize) {
         let stop: Arc<AtomicBool> = Arc::default();
         let (build, source) = {
             let mut s = self.state.borrow_mut();
-            let Some(build) = s.engine_offered.clone() else { return };
-            if s.engine_coming.is_some() {
+            let source = s.source.clone();
+            let extra = &mut s.extras[i];
+            let Some(build) = extra.offered.clone() else { return };
+            if extra.coming.is_some() {
                 return;
             }
-            s.engine_coming = Some(stop.clone());
-            s.engine_trouble.clear();
-            (build, s.source.clone())
+            extra.coming = Some(stop.clone());
+            extra.come = 0;
+            extra.trouble.clear();
+            (build, source)
         };
-        self.show_engine(0, build.file.size);
         self.show();
         let home = self.home.clone();
         thread::spawn(move || {
             let next = Cell::new(Instant::now());
-            let size = build.file.size;
-            let got = engine::put(&build, &source, &home, &|come| {
+            let got = engine::put(engine::EXTRAS[i], &build, &source, &home, &|come| {
                 if Instant::now() > next.get() {
                     next.set(Instant::now() + Duration::from_millis(200));
-                    later(move |app| app.show_engine(come, size));
+                    later(move |app| {
+                        app.state.borrow_mut().extras[i].come = come;
+                        app.state.borrow().show_extras(&app.ui());
+                    });
                 }
                 !stop.load(Relaxed)
             });
-            later(move |app| app.engine_done(got));
+            later(move |app| app.extra_done(i, got));
         });
     }
 
-    fn remove_engine(&self) {
-        self.engine_done(engine::remove(&self.home));
-    }
-
-    fn engine_done(&self, got: Result<(), Failure>) {
+    fn extra_done(&self, i: usize, got: Result<(), Failure>) {
         {
             let mut s = self.state.borrow_mut();
-            s.engine_coming = None;
-            s.engine = engine::there(&self.home);
-            s.engine_trouble = match got {
+            let ru = s.settings.ru;
+            let extra = &mut s.extras[i];
+            extra.coming = None;
+            extra.there = engine::there(engine::EXTRAS[i], &self.home);
+            extra.trouble = match got {
                 Ok(()) | Err(Failure::Cancelled) => String::new(),
-                Err(why) => why.text(s.settings.ru),
+                Err(why) => why.text(ru),
             };
         }
         self.show();
     }
 
-    fn show_engine(&self, come: u64, size: u64) {
-        let ui = self.ui();
-        let jobs = ui.global::<Jobs>();
-        jobs.set_engine_text(self.state.borrow().come_text(come, size).into());
-        jobs.set_engine_progress(come as f32 / size.max(1) as f32);
+    fn open_stream(&self) {
+        let opened = engine::open_stream(&self.home);
+        self.state.borrow_mut().extras[1].trouble =
+            opened.err().map(|e| e.to_string()).unwrap_or_default();
+        self.show();
+    }
+
+    /// Of a button by the engine or the streams; false when the button isn't theirs.
+    fn answer_extra(&self, id: &str) -> bool {
+        let Some((what, name)) = id.rsplit_once(' ') else { return false };
+        let Some(i) = engine::EXTRAS.iter().position(|e| *e == name) else { return false };
+        let is_open = {
+            let extra = &self.state.borrow().extras[i];
+            name == engine::STREAM && extra.there.is_some()
+        };
+        match what {
+            "part" if is_open => self.open_stream(),
+            "part" => self.put_extra(i),
+            "remove part" => self.extra_done(i, engine::remove(name, &self.home)),
+            _ => {
+                if let Some(stop) = &self.state.borrow().extras[i].coming {
+                    stop.store(true, Relaxed);
+                }
+            }
+        }
+        true
     }
 
     fn update_all(&self) {
@@ -589,14 +632,10 @@ impl App {
 
     /// A button of the home screen: of a mod by its id or of something else.
     fn answer(&self, id: &str) {
+        if self.answer_extra(id) {
+            return;
+        }
         match id {
-            "part engine" => self.put_engine(),
-            "remove part engine" => self.remove_engine(),
-            "cancel engine" => {
-                if let Some(stop) = &self.state.borrow().engine_coming {
-                    stop.store(true, Relaxed);
-                }
-            }
             "settings" => self.go("settings"),
             "catalog" => self.go("catalog"),
             "retry" => self.refresh(),
@@ -1124,13 +1163,12 @@ fn main() -> Result<(), slint::PlatformError> {
         just_put: vec![],
         renewal: None,
         restarts: false,
-        engine_offered: None,
-        engine: engine::there(&home),
-        engine_coming: None,
+        extras: engine::EXTRAS.map(|id| {
+            Extra { there: engine::there(id, &home), ..Extra::default() }
+        }),
         opening: HashMap::new(),
         tidies: false,
         tidied: vec![],
-        engine_trouble: String::new(),
     };
     let app = Box::leak(Box::new(App {
         ui: ui.as_weak(),
@@ -1170,7 +1208,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     app.refresh();
     app.renew();
-    app.look_for_engine();
+    app.look_for_extras();
     app.scan(|_| {});
     app.watch();
     #[cfg(windows)]

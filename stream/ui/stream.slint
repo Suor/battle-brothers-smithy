@@ -1,0 +1,375 @@
+import { Look } from "../../ui/types.slint";
+import { Gap, Over, Pics, Rim, Sizes, Skin, Tr } from "../../ui/theme.slint";
+import { Button, Field, Framed, Heading, Link, Pressable, Sheet } from "../../ui/widgets.slint";
+import { TitleBar } from "../../ui/title.slint";
+
+export { Gap, Look, Pics, Skin, Tr }
+
+export enum Talk { idle, calling, lost, on }
+
+export enum Share { off, waits, on }
+
+export struct Notice {
+    text: string,
+    // "" for none.
+    button: string,
+    id: string,
+    bad: bool,
+}
+
+// Lit while it is on.
+component Toggle inherits Pressable {
+    in property <Share> share;
+    height: 44px;
+    width: root.label-width + 72px;
+    art: root.share == Share.off ? Skin.button : Skin.option-down;
+    art-hovered: root.share == Share.off ? Skin.button-hovered : Skin.option-down;
+    font-size: Sizes.large;
+    Rectangle {
+        x: Gap.mid;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        border-width: 1px;
+        border-color: root.share == Share.off ? Over.faint : Over.good;
+        background: root.share == Share.on ? Over.good : transparent;
+    }
+}
+
+component Running inherits Rectangle {
+    height: 6px;
+    background: Skin.trough;
+    border-radius: 3px;
+    clip: true;
+    Rectangle {
+        width: 30%;
+        x: (parent.width + self.width) * mod(animation-tick() / 1.6s, 1) - self.width;
+        background: Skin.new;
+        border-radius: 3px;
+    }
+}
+
+component Inset inherits Rectangle {
+    in property <image> picture;
+    width: 240px;
+    height: round(self.width * picture.height / max(1, picture.width) / 1px) * 1px;
+    border-width: 1px;
+    border-color: Over.edge;
+    Image {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        source: root.picture;
+        image-fit: contain;
+    }
+}
+
+export component Stream inherits Window {
+    in property <string> code;
+    in-out property <string> other <=> field.text;
+    in property <Talk> talk;
+    in property <bool> online;
+    in property <bool> relayed;
+    in property <Notice> notice;
+    // The screen, the sound of the computer, the microphone and the camera.
+    in property <[Share]> shares: [Share.off, Share.off, Share.off, Share.off];
+    in property <image> screen;
+    in property <image> camera;
+    in property <image> own;
+    callback join();
+    callback leave();
+    callback toggle(int);
+    callback answer(string);
+    callback leave-window();
+    // How large a video is shown, in the screen's pixels: the screen, the camera and our own.
+    callback placed(int, int, int);
+
+    property <bool> open: root.talk == Talk.on || root.talk == Talk.lost;
+    property <bool> has-screen: root.screen.width > 0;
+    property <bool> has-camera: root.camera.width > 0;
+    property <bool> has-own: root.own.width > 0;
+    property <image> main: root.has-screen ? root.screen : root.camera;
+    property <length> top: root.full-screen ? 0px : 38px;
+    property <length> bottom: root.full-screen ? 0px : 44px + 2 * Gap.mid;
+    property <int> wide: round(root.width / 1phx);
+    property <int> tall: round(stage.height / 1phx);
+    property <int> inset: round(238px / 1phx);
+    property <int> own-inset: round((root.open ? 158px : 238px) / 1phx);
+    function place() {
+        root.placed(0, root.wide, root.tall);
+        root.placed(1, root.has-screen ? root.inset : root.wide,
+            root.has-screen ? root.inset : root.tall);
+        root.placed(2, root.own-inset, root.own-inset);
+    }
+    changed wide => { root.place(); }
+    changed tall => { root.place(); }
+    changed inset => { root.place(); }
+    changed own-inset => { root.place(); }
+    changed has-screen => { root.place(); }
+    init => {
+        root.place();
+        keys.focus();
+    }
+    changed talk => { if (root.open) { keys.focus(); } else { root.full-screen = false; } }
+
+    title: Tr.s("Стримы", "Streams");
+    icon: Skin.icon;
+    preferred-width: 1120px;
+    preferred-height: 720px;
+    min-width: 1060px;
+    min-height: 560px;
+    no-frame: true;
+    resize-border-width: root.maximized || root.full-screen ? 0px : 6px;
+    background: Skin.card;
+    default-font-family: "FreeUniversal";
+    default-font-size: Sizes.text;
+
+    Image {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        source: Pics.boards(Skin.id, round(root.width / 1phx), round(root.height / 1phx));
+        image-fit: fill;
+    }
+    if !root.full-screen: TitleBar {
+        y: 0;
+        height: root.top;
+        text: root.title;
+        minimized <=> root.minimized;
+        maximized <=> root.maximized;
+        close => { root.leave-window(); }
+    }
+    keys := FocusScope {
+        x: 0;
+        y: 0;
+        width: 0;
+        height: 0;
+        key-pressed(e) => {
+            if (e.text == Key.F11 && root.open) {
+                root.full-screen = !root.full-screen;
+                return accept;
+            }
+            if (e.text == Key.Escape && root.full-screen) {
+                root.full-screen = false;
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    stage := Rectangle {
+        x: 0;
+        y: root.top;
+        width: root.width;
+        height: root.height - root.top - root.bottom;
+        clip: true;
+
+        // While they look for each other.
+        meeting := Rectangle {
+            visible: !root.open;
+            width: root.open ? 0px : parent.width;
+            height: root.open ? 0px : parent.height;
+            if Skin.sheeted && !root.open: Sheet {
+                x: Gap.small;
+                y: Gap.small;
+                width: parent.width - 2 * Gap.small;
+                height: parent.height - Gap.small;
+            }
+            VerticalLayout {
+                x: Gap.small + Gap.edge;
+                y: Gap.small + Gap.edge;
+                width: min(parent.width - 2 * self.x, 560px);
+                alignment: start;
+                spacing: Gap.mid;
+                Framed {
+                    VerticalLayout {
+                        padding: Gap.edge;
+                        spacing: Gap.small;
+                        Heading { text: Tr.s("Твой код", "Your code"); }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: Gap.edge;
+                            Text {
+                                text: root.code;
+                                font-size: Sizes.name;
+                                color: Skin.bright;
+                                vertical-alignment: center;
+                            }
+                            Link {
+                                text: copied.running ? Tr.s("Скопировано", "Copied")
+                                    : Tr.s("Скопировать", "Copy");
+                                clicked => {
+                                    plain.select-all();
+                                    plain.copy();
+                                    copied.running = true;
+                                }
+                            }
+                        }
+                        Text {
+                            text: root.online
+                                ? Tr.s("По нему к тебе подключаются, пока открыто это окно.",
+                                    "Others join you by it while this window is open.")
+                                : Tr.s("Выходим в сеть…", "Going online…");
+                            color: root.online ? Skin.text : Skin.warn;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                Framed {
+                    VerticalLayout {
+                        padding: Gap.edge;
+                        spacing: Gap.mid;
+                        Heading { text: Tr.s("Код собеседника", "The other's code"); }
+                        HorizontalLayout {
+                            spacing: Gap.small;
+                            field := Field {
+                                hint: "XXXXX-XXXXX";
+                                horizontal-stretch: 1;
+                                left => { if (self.text != "") { root.join(); } }
+                            }
+                            if root.talk == Talk.idle: Button {
+                                large: true;
+                                text: Tr.s("Подключиться", "Join");
+                                clicked => { root.join(); }
+                            }
+                            if root.talk == Talk.calling: Button {
+                                large: true;
+                                text: Tr.s("Отменить", "Cancel");
+                                clicked => { root.leave(); }
+                            }
+                        }
+                        if root.talk == Talk.calling: VerticalLayout {
+                            spacing: Gap.small;
+                            Text {
+                                text: Tr.s("Ждём собеседника: у него должны быть открыты «Стримы».",
+                                    "Waiting for the other one, who is to have Streams open.");
+                                color: Skin.text;
+                                wrap: word-wrap;
+                            }
+                            Running { }
+                        }
+                    }
+                }
+            }
+            plain := TextInput {
+                visible: false;
+                width: 0px;
+                height: 0px;
+                text: root.code;
+                read-only: true;
+            }
+            copied := Timer {
+                interval: 2s;
+                running: false;
+                triggered => { self.running = false; }
+            }
+        }
+
+        if root.open: Rectangle {
+            background: black;
+            if root.has-screen || root.has-camera: Image {
+                // Made of the very size it takes.
+                width: self.source.width * 1phx;
+                height: self.source.height * 1phx;
+                source: root.main;
+                image-fit: contain;
+            }
+            if !root.has-screen && !root.has-camera && root.talk == Talk.on: Text {
+                text: Tr.s("Собеседник пока ничего не показывает",
+                    "The other one shows nothing yet");
+                font-size: Sizes.title;
+                color: Over.dim;
+            }
+            TouchArea {
+                double-clicked => { root.full-screen = !root.full-screen; }
+            }
+            if root.talk == Talk.lost: Rectangle {
+                background: Over.shade;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: Gap.mid;
+                    Text {
+                        text: Tr.s("Связь прервалась, соединяемся снова…",
+                            "The connection broke, joining again…");
+                        font-size: Sizes.title;
+                        color: Over.warn;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+        }
+        if root.open && root.has-screen && root.has-camera: theirs := Inset {
+            x: parent.width - self.width - Gap.mid;
+            y: parent.height - self.height - Gap.mid;
+            picture: root.camera;
+        }
+        if root.has-own: Inset {
+            width: root.open ? 160px : 240px;
+            x: root.open ? Gap.mid : parent.width - self.width - Gap.small - Gap.edge;
+            y: root.open ? parent.height - self.height - Gap.mid : Gap.small + Gap.edge;
+            picture: root.own;
+        }
+        if root.notice.text != "": Rectangle {
+            x: Gap.mid;
+            y: parent.height - self.height - Gap.mid;
+            width: parent.width - 2 * Gap.mid;
+            height: words.preferred-height;
+            background: root.notice.bad ? Over.alarm : Over.night;
+            border-width: 1px;
+            border-color: root.notice.bad ? Over.warn : Over.edge;
+            words := HorizontalLayout {
+                padding: Gap.mid;
+                spacing: Gap.mid;
+                Text {
+                    text: root.notice.text;
+                    color: Over.text;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                if root.notice.button != "": VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: root.notice.button;
+                        clicked => { root.answer(root.notice.id); }
+                    }
+                }
+            }
+        }
+    }
+
+    if !root.full-screen: HorizontalLayout {
+        x: Gap.mid;
+        y: root.height - root.bottom + Gap.mid;
+        width: root.width - 2 * Gap.mid;
+        height: 44px;
+        spacing: Gap.small;
+        for name[i] in [
+            Tr.s("Экран", "Screen"),
+            Tr.s("Звук компьютера", "Computer's sound"),
+            Tr.s("Микрофон", "Microphone"),
+            Tr.s("Камера", "Camera"),
+        ]: Toggle {
+            text: name;
+            share: root.shares[i];
+            clicked => { root.toggle(i); }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.talk == Talk.on && root.relayed
+                ? Tr.s("Связь не прямая", "Not a direct connection") : "";
+            color: Rim.dim;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            overflow: elide;
+        }
+        if root.open: Button {
+            large: true;
+            width: self.label-width + 48px;
+            text: Tr.s("Отключиться", "Leave");
+            clicked => { root.leave(); }
+        }
+    }
+}

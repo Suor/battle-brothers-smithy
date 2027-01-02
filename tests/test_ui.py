@@ -1,10 +1,11 @@
-"""Values and pictures in ui/ follow the scale of theme.slint."""
+"""Values and pictures in ui/ and stream/ui/ follow the scale of theme.slint."""
 import re
 from pathlib import Path
 
-UI = Path(__file__).resolve().parents[1] / "ui"
+HOME = Path(__file__).resolve().parents[1]
+FILES = sorted([*HOME.glob("ui/*.slint"), *HOME.glob("stream/ui/*.slint")])
 LINES = [(f"{file.name}: {line.strip()}", line.strip())
-         for file in sorted(UI.glob("*.slint")) if file.name != "theme.slint"
+         for file in FILES if file.name != "theme.slint"
          for line in file.read_text().splitlines()]
 
 GAPS = re.compile(r"(padding|spacing)(-\w+)?: ")
@@ -35,7 +36,7 @@ def test_colors_are_of_the_theme():
 
 def test_frames_are_not_stretched():
     found = []
-    for file in sorted(UI.glob("*.slint")):
+    for file in FILES:
         element = ""
         for line in file.read_text().splitlines():
             opened = re.search(r"([\w-]+) \{$", line)
@@ -47,7 +48,7 @@ def test_frames_are_not_stretched():
 
 def test_pictures_keep_their_shape():
     found = []
-    for file in sorted(UI.glob("*.slint")):
+    for file in FILES:
         lines = file.read_text().splitlines()
         for i, line in enumerate(lines):
             if not re.match(r"\s+source: ", line) or FITS.search(line):

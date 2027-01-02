@@ -58,7 +58,8 @@ export component SettingsView inherits Rectangle {
     background: Skin.id == "wood" || Skin.sheeted ? transparent : Skin.page;
     callback browse();
     in property <bool> dev;
-    in property <Part> engine;
+    // The engine and the streams.
+    in property <[Part]> extras;
     callback set-dev(bool);
     callback answer(string);
     // Seven clicks on the build open the developer's mode.
@@ -307,8 +308,8 @@ export component SettingsView inherits Rectangle {
                     clicked => { root.set-dev(false); }
                 }
             }
-            if root.dev: PartView {
-                part: root.engine;
+            for e in root.dev ? root.extras : []: PartView {
+                part: e;
                 answer(id) => { root.answer(id); }
             }
         }

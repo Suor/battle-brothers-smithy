@@ -3,6 +3,7 @@
 publish.py SYSTEM FILE: the launcher's own.
 publish.py engine SYSTEM DIR VERSION: modern-bb-engine packed by its bb-package, for the
     developer's mode.
+publish.py stream SYSTEM FILE VERSION: the streams, for the same.
 """
 import gzip, hashlib, io, json, os, sys, zipfile
 from pathlib import Path
@@ -30,13 +31,14 @@ def tell(home, name, build):
     put(builds, json.dumps(known, indent=1).encode())
 
 
-def publish_engine(system, dir, version, home=HOME):
+def publish_extra(id, system, path, version, home=HOME):
     home.mkdir(parents=True, exist_ok=True)
     out = io.BytesIO()
+    dir = path if path.is_dir() else path.parent
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for path in sorted(p for p in dir.rglob("*") if p.is_file()):
-            z.write(path, path.relative_to(dir))
-    name = f"engine-{system}"
+        for file_ in sorted(p for p in path.rglob("*") if p.is_file()) or [path]:
+            z.write(file_, file_.relative_to(dir))
+    name = f"{id}-{system}"
     tell(home, name, file(home, f"{name}.zip", out.getvalue()) | {"version": version})
 
 
@@ -49,7 +51,7 @@ def publish(system, program, home=HOME):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "engine":
-        publish_engine(sys.argv[2], Path(sys.argv[3]), sys.argv[4])
+    if sys.argv[1] in ("engine", "stream"):
+        publish_extra(sys.argv[1], sys.argv[2], Path(sys.argv[3]), sys.argv[4])
     else:
         publish(sys.argv[1], Path(sys.argv[2]))

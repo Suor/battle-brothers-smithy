@@ -9,8 +9,6 @@ export global Jobs {
     // Of a new build of the launcher.
     in property <string> renewal-text;
     in property <float> renewal-progress;
-    in property <string> engine-text;
-    in property <float> engine-progress;
     callback install(int);
     callback remove(int);
     callback restore(string);

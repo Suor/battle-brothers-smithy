@@ -21,6 +21,7 @@ component Sign inherits Rectangle {
 
 // In place of the system's title.
 export component TitleBar inherits Rectangle {
+    in property <string> text: Tr.name;
     in-out property <bool> minimized;
     in-out property <bool> maximized;
     callback close();
@@ -43,7 +44,7 @@ export component TitleBar inherits Rectangle {
         }
         Heading {
             horizontal-stretch: 1;
-            text: Tr.name;
+            text: root.text;
             font-size: Sizes.large;
             color: Over.title;
             vertical-alignment: center;

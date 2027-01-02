@@ -80,7 +80,7 @@ export component Launcher inherits Window {
     in property <string> settings-build;
     in property <string> settings-report;
     in property <bool> dev;
-    in property <Part> engine;
+    in property <[Part]> extras;
     callback set-dev(bool);
     in property <string> settings-ours;
     in property <[Look]> settings-looks;
@@ -310,7 +310,7 @@ export component Launcher inherits Window {
                 build: root.settings-build;
                 report: root.settings-report;
                 dev: root.dev;
-                engine: root.engine;
+                extras: root.extras;
                 set-dev(dev) => { root.set-dev(dev); }
                 answer(id) => { root.answer(id); }
                 ours: root.settings-ours;
