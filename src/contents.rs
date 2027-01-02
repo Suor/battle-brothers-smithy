@@ -61,6 +61,17 @@ pub fn packed(path: &Path) -> u32 {
     times.map(|t| u32::from(t.datepart()) << 16 | u32::from(t.timepart())).max().unwrap_or(0)
 }
 
+/// What our builder calls the build, mod_a_0.5.0+2-abc1234: builds/ inside keeps that. "" for zips
+/// of others.
+pub fn built(path: &Path) -> String {
+    let Some(zip) = File::open(path).ok().and_then(|f| ZipArchive::new(f).ok()) else {
+        return String::new();
+    };
+    let names = zip.file_names().filter_map(Result::ok);
+    let build = |n: &str| Some(n.strip_prefix("builds/")?.strip_suffix(".txt")?.to_string());
+    names.filter_map(|n| build(&n)).max().unwrap_or_default()
+}
+
 const REGISTER: [&str; 3] = ["Hooks.register", "Hooks.__unverifiedRegister", "mods_registerMod"];
 
 fn slashes(path: &str) -> usize {

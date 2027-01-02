@@ -7,7 +7,7 @@ use crate::{
     jobs::{Deed, Running, Task, doubts, language},
     plan::{Held, Plan, Problem, Removed, State as Has},
     skin,
-    suspects::{Suspect, suspects},
+    suspects::{Suspect, spare, suspects},
     translation::{self, State as Texts},
     versions::{compare, matches},
 };
@@ -892,7 +892,25 @@ impl State {
         }
         let open = self.say("Открыть папку", "Open the folder");
         let tidy = self.say("Убрать лишнее", "Put it away");
+        if !self.tidied.is_empty() {
+            let title = match self.tidied.len() {
+                1 => self.say("Убрана лишняя копия мода", "A spare copy of a mod is put away"),
+                _ => self.say("Убраны лишние копии модов", "Spare copies of mods are put away"),
+            };
+            let text = self.say(
+                "Вернуть можно в «Моих модах», внизу.",
+                "To put back, see the bottom of My mods.",
+            );
+            let n = notice("updated", title, text.into(), "tidied", self.say("Понятно", "OK"));
+            notices.push(Notice { points: points(self.tidied.clone()), ..n });
+        }
+        let going = if self.tidies { spare(&self.installed) } else { vec![] };
         for suspect in suspects(&self.installed) {
+            if matches!(&suspect, Suspect::Copies { extra, .. }
+                if extra.iter().all(|(zip, _)| going.contains(zip)))
+            {
+                continue;
+            }
             let (title, text, lines, spare) = self.suspect_text(&suspect);
             let (id, button) = match spare.is_empty() {
                 true => ("show data".into(), open),

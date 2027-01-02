@@ -22,13 +22,15 @@ const ARCHIVE: &str = "data_001.dat";
 pub const TRANSLATION: &str = "data_014.dat";
 const NAME: &str = "Battle Brothers";
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Zip {
     pub name: String,
     pub sha: String,
     pub mods: Vec<Registered>,
     /// See contents::packed().
     pub packed: u32,
+    /// See contents::built().
+    pub built: String,
 }
 
 /// The data/ of the game's folder or of any dir in it a user may point at.
@@ -101,6 +103,7 @@ struct Hashed {
     size: u64,
     modified: u128,
     packed: u32,
+    built: String,
     sha: String,
     mods: Vec<Registered>,
 }
@@ -125,8 +128,8 @@ impl Hashes {
             io::copy(&mut fs::File::open(path)?, &mut hash)?;
             self.counted = true;
             let (size, sha, mods) = (meta.len(), hex(hash), contents::read(path));
-            let packed = contents::packed(path);
-            self.all.insert(path.into(), Hashed { size, modified, packed, sha, mods });
+            let (packed, built) = (contents::packed(path), contents::built(path));
+            self.all.insert(path.into(), Hashed { size, modified, packed, built, sha, mods });
         }
         Ok(&self.all[path])
     }
@@ -184,8 +187,9 @@ pub fn zips(data: &Path, home: &Path) -> io::Result<Vec<Zip>> {
         if !meta.is_file() || !name.to_lowercase().ends_with(".zip") {
             continue;
         }
-        let Hashed { sha, mods, packed, .. } = hashes.get(&path, &meta)?;
-        zips.push(Zip { name, sha: sha.clone(), mods: mods.clone(), packed: *packed });
+        let Hashed { sha, mods, packed, built, .. } = hashes.get(&path, &meta)?;
+        let (sha, mods, built) = (sha.clone(), mods.clone(), built.clone());
+        zips.push(Zip { name, sha, mods, packed: *packed, built });
     }
     hashes.save()?;
     zips.sort_by_key(|z| z.name.to_lowercase());
@@ -394,7 +398,7 @@ mod tests {
         t.put("data/BACKUP/c.zip", "");
         let sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         let found = zips(&t.path("data"), &t.path("")).unwrap();
-        let want = [Zip { name: "b.ZIP".into(), sha: sha.into(), mods: vec![], packed: 0 }];
+        let want = [Zip { name: "b.ZIP".into(), sha: sha.into(), ..Zip::default() }];
         assert_eq!(found, want);
         let kept = fs::read_to_string(t.path("hashes.json")).unwrap();
         t.put("hashes.json", &kept.replace(sha, "remembered"));

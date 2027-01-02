@@ -149,6 +149,10 @@ struct State {
     engine_coming: Option<Arc<AtomicBool>>,
     /// Mods whose zips are downloaded to be opened, with percents.
     opening: HashMap<String, u64>,
+    /// Spare copies are about to be put away, once the game is closed.
+    tidies: bool,
+    /// Zips put away as spare copies, until the user has read of them.
+    tidied: Vec<String>,
     engine_trouble: String,
 }
 
@@ -232,6 +236,12 @@ impl State {
     fn set_zips(&mut self, zips: Vec<Zip>) {
         self.zips = zips;
         self.installed = Installed::new(&self.zips, &self.catalog);
+    }
+
+    /// Nothing is done, waits or has failed.
+    fn is_idle(&self) -> bool {
+        let none = self.running.is_none() && self.doubted.is_none() && self.trouble.is_empty();
+        none && self.queue.is_empty() && self.failed.is_empty() && self.left.is_empty()
     }
 
     fn set_catalog(&mut self, catalog: Catalog) {
@@ -390,8 +400,35 @@ impl App {
                     s.texts = texts;
                     s.set_zips(zips.unwrap_or_default());
                 }
+                app.tidy();
                 app.show();
                 then(app);
+            });
+        });
+    }
+
+    /// Puts spare copies of mods away: with two the game may load the older one.
+    fn tidy(&self) {
+        let mut s = self.state.borrow_mut();
+        let Some(data) = s.data.clone().filter(|_| s.is_idle() && !s.tidies) else { return };
+        if suspects::spare(&s.installed).is_empty() {
+            return;
+        }
+        s.tidies = true;
+        thread::spawn(move || {
+            while game::runs(&data) {
+                thread::sleep(Duration::from_secs(2));
+            }
+            later(|app| {
+                let spare = {
+                    let mut s = app.state.borrow_mut();
+                    s.tidies = false;
+                    if s.is_idle() { suspects::spare(&s.installed) } else { vec![] }
+                };
+                match spare.is_empty() {
+                    true => app.show(),
+                    false => app.ask(spare, Deed::Tidy),
+                }
             });
         });
     }
@@ -584,6 +621,10 @@ impl App {
                 let ids = s.to_switch();
                 drop(s);
                 self.ask(ids, deed);
+            }
+            "tidied" => {
+                self.state.borrow_mut().tidied.clear();
+                self.show();
             }
             "clear removed" => self.clear_removed(),
             "switch held" => {
@@ -1087,6 +1128,8 @@ fn main() -> Result<(), slint::PlatformError> {
         engine: engine::there(&home),
         engine_coming: None,
         opening: HashMap::new(),
+        tidies: false,
+        tidied: vec![],
         engine_trouble: String::new(),
     };
     let app = Box::leak(Box::new(App {

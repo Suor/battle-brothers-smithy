@@ -313,6 +313,9 @@ impl App {
             let Some(Running { task, .. }) = s.running.take() else { return };
             if result.is_ok() {
                 s.just_put.extend(task.ids.iter().cloned());
+                if task.deed == Deed::Tidy {
+                    s.tidied.extend(task.ids.iter().cloned());
+                }
                 done = Some(task.clone());
             }
             if let Err(why) = result && why != Failure::Cancelled {

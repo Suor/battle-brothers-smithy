@@ -41,9 +41,10 @@ impl Content<'_> {
     }
 
     /// Greater for a zip made later: 0.5.0+2 is the 2nd commit after 0.5.0, one with uncommitted
-    /// changes is -dirty. When names don't tell, the one with the newest file inside is.
+    /// changes is -dirty. When builds don't tell, the one with the newest file inside is.
     fn made(&self) -> impl Ord + use<> {
-        let name = &self.zip.name;
+        let Zip { name, built, .. } = self.zip;
+        let name = if built.is_empty() { name } else { built };
         let build = Regex::new(r"(\d[^+_]*)\+(\d+)(?:-[0-9a-f]{7,})?(-dirty)?").unwrap();
         let build = build
             .captures(name)
@@ -70,8 +71,12 @@ fn stem(name: &str) -> String {
 fn stem_of(name: &str) -> String {
     let dated = r" \d+ \S+ \d{4}-\d\d-\d\dT\d\d-\d\dZ \w+";
     let nexus = format!(r"(-\d+-[\w-]*?-?\d{{10}}|{dated})(\.\d+| ?\(\d+\))?\.zip$");
-    let marks = r"(\.zip|[ _.-]*(\(\d+\)|tmp|russian|eng|english|v?\d+([._-]\d+)*[a-z]?))$";
-    let marks = Regex::new(marks).unwrap();
+    let build = r"\d[^+_ ]*\+\d+(-[0-9a-f]{7,})?(-dirty)?(\.\d+)*";
+    let version = r"v?\d+([._-]\d+)*[a-z]?";
+    let marks = format!(
+        r"(\.zip|[ _.-]*(\(\d+\)|tmp|russian|eng|english|{build}|{version}))$"
+    );
+    let marks = Regex::new(&marks).unwrap();
     let mut left = Regex::new(&nexus).unwrap().replace(name, "").to_lowercase();
     while let Some(m) = marks.find(&left) {
         left.truncate(m.start());
@@ -166,6 +171,22 @@ pub fn suspects(at: &Installed) -> Vec<Suspect> {
     found
 }
 
+/// Copies to put away unasked: of the same mod by their names too, none in Russian for one in English.
+pub fn spare(at: &Installed) -> Vec<String> {
+    let zips: HashMap<_, _> = at.by_zip().into_iter().map(|(z, _)| (z.name.as_str(), z)).collect();
+    let is_same = |a: &str, b: &str| {
+        let same = |a: &str, b: &str| !stem(a).is_empty() && stem(a) == stem(b);
+        same(a, b) || same(&zips[a].built, &zips[b].built)
+    };
+    let of = |suspect| {
+        let Suspect::Copies { id, keep: (keep, _), extra } = suspect else { return vec![] };
+        let tongue = |zip: &str| at.is_zip_in_russian(&id, zip);
+        let is_spare = |zip: &String| is_same(zip, &keep) && (tongue(&keep) || !tongue(zip));
+        extra.into_iter().map(|(zip, _)| zip).filter(is_spare).collect()
+    };
+    suspects(at).into_iter().flat_map(of).collect()
+}
+
 fn other_version(a: &str, b: &str) -> bool {
     a != b && compare(a, b) != Some(Ordering::Equal)
 }
@@ -182,7 +203,7 @@ mod tests {
             Registered { id, version, name: String::new(), russian: vec![] }
         };
         let mods = mods.split(", ").filter(|m| !m.is_empty()).map(one).collect();
-        Zip { name: name.into(), sha: sha(name), mods, packed: 0 }
+        Zip { name: name.into(), sha: sha(name), mods, ..Zip::default() }
     }
 
     fn found(zips: &[Zip]) -> Vec<Suspect> {
@@ -232,6 +253,26 @@ mod tests {
         }
         let dated = [at("mod_a_0.5.0+9-dirty (1).zip", 2), at("mod_a_0.5.0+9-dirty.zip", 1)];
         assert_eq!(kept(&dated), dated[0].name);
+    }
+
+    #[test]
+    fn spare_copies() {
+        let spare = |zips: &[Zip]| spare(&Installed::new(zips, &catalog(&[], &[])));
+        let at = |name: &str, built: &str, packed| {
+            Zip { packed, built: built.into(), ..zip(name, "mod_a 0.5.0") }
+        };
+        let old = at("mod_a_TMP (1).zip", "mod_a_0+80-80a8769-dirty.20261228.1024", 2);
+        let new = at("mod_a_TMP.zip", "mod_a_0.5.0+4-f17db0c", 1);
+        assert_eq!(spare(&[new.clone(), old.clone()]), [old.name.clone()]);
+        // Whatever they are renamed to.
+        let renamed = Zip { name: "was.zip".into(), ..old };
+        assert_eq!(spare(&[renamed, new.clone()]), ["was.zip"]);
+        let named = at("mod_a_0.5.0+3-80a8769-dirty.20261228.1024.zip", "", 2);
+        assert_eq!(spare(&[named.clone(), new.clone()]), [named.name]);
+        // May be something for the mod, not itself.
+        assert_eq!(spare(&[at("sounds.zip", "", 0), new.clone()]), Vec::<String>::new());
+        let russian = at("mod_a-russian.zip", "", 0);
+        assert_eq!(spare(&[russian, new]), Vec::<String>::new());
     }
 
     #[test]
