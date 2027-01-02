@@ -1,7 +1,7 @@
 category = "comfort"
 added = 2026-12-29
 fits = {add = true, remove = true, reforged = true, legends = false}
-github = "Suor/battle-brothers-mods"
+github = "Suor/bb-translations"
 name = "Перевод Reforged"
 summary = "Русский перевод Reforged 0.10: навыки, предметы, враги, контракты, события и настройки."
 
