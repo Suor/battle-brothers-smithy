@@ -16,6 +16,7 @@ mod jobs;
 mod lines;
 mod pictures;
 mod plan;
+mod single;
 mod skin;
 #[cfg(target_os = "linux")]
 mod touchpad;
@@ -997,6 +998,9 @@ fn on(ui: &Launcher) {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    let options = options();
+    let home = options.home.clone().unwrap_or_else(home::default_dir);
+    let Some(mut single) = single::claim(&home) else { return Ok(()) };
     let placer = window::Placer::default();
     slint::BackendSelector::new()
         .backend_name("winit".into())
@@ -1007,8 +1011,6 @@ fn main() -> Result<(), slint::PlatformError> {
     // Takes a while, and the settings show it.
     thread::spawn(update::id);
     update::clean();
-    let options = options();
-    let home = options.home.clone().unwrap_or_else(home::default_dir);
     let settings: Settings = home::read(&home.join("settings.json"));
     let left: Vec<Task> = home::read(&home.join(jobs::TASKS));
     if left.is_empty() {
@@ -1132,7 +1134,10 @@ fn main() -> Result<(), slint::PlatformError> {
     let _clock = window::keep_pace(&ui);
     #[cfg(target_os = "linux")]
     touchpad::watch(&ui);
+    single.listen(|token| later(move |app| single::show(&app.ui(), &token)));
     ui.run()?;
+    // The next one is to be the only one
+    drop(single);
     if app.state.borrow().restarts {
         update::restart();
     }

@@ -3955,6 +3955,8 @@ dependencies = [
  "slint",
  "slint-build",
  "ureq",
+ "wayland-client",
+ "wayland-protocols",
  "windows-sys 0.61.2",
  "winreg",
  "zip",
