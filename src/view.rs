@@ -1151,9 +1151,15 @@ impl State {
         let plan = Plan::install(&[&m.id], &self.installed, &self.catalog);
         let names = plan.put.iter().map(|p| {
             let name = self.catalog.mods[p.index].name(self.settings.ru);
-            // There is one, but too old.
             let id = &self.catalog.mods[p.index].id;
-            p.from.as_ref().map_or(name.into(), |_| format!("{name} {}", self.told(id, &p.release)))
+            let Some(from) = &p.from else { return name.to_string() };
+            let asked = format!("{name} {}", self.told(id, &p.release));
+            match compare(&p.release.version, from) {
+                Some(Ordering::Less) => {
+                    format!("{asked} {} {from}", self.say("вместо", "instead of"))
+                }
+                _ => asked,
+            }
         });
         names.collect::<Vec<_>>().join(", ")
     }

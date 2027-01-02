@@ -204,6 +204,15 @@ impl Installed {
         self.mods.get(id).into_iter().flatten().any(|(_, k)| k.2 == MODIFIED)
     }
 
+    /// What it asks of another mod. Limits from above are of the usual build, someone's own may be
+    /// made to go beyond them.
+    fn asked<'a>(&self, id: &str, spec: &'a str) -> &'a str {
+        match spec.find('<').filter(|_| self.is_modified(id)) {
+            Some(at) => spec[..at].trim_end_matches(','),
+            None => spec,
+        }
+    }
+
     /// As it calls itself, of a mod the catalog lacks.
     pub fn name_of(&self, id: &str) -> Option<&str> {
         let zips = self.mods.get(id)?.iter();
@@ -568,8 +577,10 @@ impl Plan {
                     queue.extend(at.map(|i| (i, spec.map_or("", |s| s.1.as_str()))));
                 }
             }
+            let is_put = plan.put.iter().any(|p| p.index == i);
             for (id, spec) in &will_be.reqs {
                 let Some(at) = catalog.position(id) else { continue };
+                let spec = if is_put { spec } else { there.asked(&m.id, spec) };
                 let fits = |v| matches(v, spec) == Some(true);
                 // What is there and fits stays as it is.
                 let has = there.version(id);
@@ -673,7 +684,9 @@ impl Plan {
             if let Some(why) = m_after.broken.as_ref().filter(|_| ours) {
                 self.problems.push(Problem::Broken { id: m.id.clone(), why: why.clone() });
             }
+            let is_put = self.put.iter().any(|p| catalog.mods[p.index].id == m.id);
             for (needs, spec) in &m_after.reqs {
+                let spec = if is_put { spec } else { there.asked(&m.id, spec) };
                 let has = after.get(needs.as_str()).copied();
                 let fits = has.is_some_and(|v| matches(v, spec) == Some(true));
                 let alike = there.alike.get(needs).filter(|_| has.is_none());
@@ -683,7 +696,7 @@ impl Plan {
                         self.problems.push(like);
                     }
                 } else if !fits && alike.is_none() && (ours || touched(needs)) {
-                    let (id, needs, spec) = (m.id.clone(), needs.clone(), spec.clone());
+                    let (id, needs, spec) = (m.id.clone(), needs.clone(), spec.to_string());
                     let has = has.map(str::to_string);
                     self.problems.push(Problem::Lacks { id, needs, spec, has });
                 }
@@ -796,6 +809,32 @@ mod tests {
         };
         let put = ["big", "art_part", "lib from 1.4"];
         assert_eq!(told(&plan, &c), told_of(&put, &["lib.zip 1.4"], &[lacks]));
+    }
+
+    #[test]
+    fn someones_own_build_may_go_with_newer() {
+        let c = shop();
+        let told_with = |strict: Zip, big: Zip, lib: &str| {
+            let libs = own("lib.zip", &[lib, "hooks 21"]);
+            let at = Installed::new(&[strict, big, libs, own("art.zip", &["art_part 2.0"])], &c);
+            told(&Plan::install(&["strict", "big"], &at, &c), &c)
+        };
+        let usual = |id: &str, v: &str| {
+            Zip { sha: sha(&body(id, v)), ..own(&format!("{id}.zip"), &[&format!("{id} {v}")]) }
+        };
+        let mine = |id: &str, v: &str| own(&format!("{id}.zip"), &[&format!("{id} {v}")]);
+        let lacks = Problem::Lacks {
+            id: "strict".into(),
+            needs: "lib".into(),
+            spec: "<1.5".into(),
+            has: Some("1.6".into()),
+        };
+        let (strict, big) = (usual("strict", "1"), usual("big", "2.0"));
+        assert_eq!(told_with(strict, big.clone(), "lib 1.6"), told_of(&[], &[], &[lacks]));
+        assert_eq!(told_with(mine("strict", "1"), big, "lib 1.6"), told_of(&[], &[], &[]));
+        // What is too old for the usual build is so for any.
+        let old = told_with(mine("strict", "1"), mine("big", "2.0"), "lib 1.4");
+        assert_eq!(old.0, ["lib from 1.4", "hooks from 21"]);
     }
 
     #[test]
