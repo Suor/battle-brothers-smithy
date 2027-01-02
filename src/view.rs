@@ -1755,13 +1755,18 @@ impl State {
         let wide = if is_told { Shots::Strip } else { Shots::Page };
         let url = |u: &Option<String>| -> SharedString { u.as_deref().unwrap_or("").into() };
         let (offered, there) = (self.offered(m), self.installed.version(&m.id));
+        let is_same = there == Some(&offered.version);
+        // 2.2.0 is 2.2
+        let is_newer = there.is_some_and(|v| {
+            matches!(compare(v, &offered.version), Some(Ordering::Equal | Ordering::Greater))
+        });
         ui.set_page(Page {
             held: self.language_there(m, &self.held()),
             index: index as i32,
             name: m.name(ru).into(),
             summary: m.summary(ru).into(),
             original: if m.name(ru) == m.name(false) { "" } else { m.name(false) }.into(),
-            offered: match there == Some(&offered.version) {
+            offered: match is_same || is_newer {
                 true => "".into(),
                 false => self.told(&m.id, offered).into(),
             },
