@@ -1,6 +1,7 @@
 //! What to do with the game's zips to install or remove mods, and what is wrong with that.
 use crate::{
     catalog::{Catalog, File, Known, Mod, Release},
+    contents::Registered,
     game::Zip,
     versions::{compare, key, matches},
 };
@@ -132,6 +133,8 @@ const MODIFIED: Option<u32> = Some(u32::MAX);
 fn in_zip(zip: &Zip, catalog: &Catalog) -> Vec<Known> {
     let met = catalog.known.get(&zip.sha);
     let is_russian = met.is_some_and(|k| k.3) || zip.name.to_lowercase().contains("russian");
+    // By Rosetta it speaks the language of the game
+    let speaks = |r: &Registered| met.is_none() && catalog.russian && r.russian;
     let listed = |id: &str| catalog.get(id).is_some();
     let several = zip.mods.iter().filter(|r| listed(&r.id)).count() > 1;
     if let Some(k) = met.filter(|_| !several) {
@@ -146,7 +149,7 @@ fn in_zip(zip: &Zip, catalog: &Catalog) -> Vec<Known> {
             told == Some(Ordering::Equal)
         });
         let version = same.map_or(&r.version, |x| &x.version).clone();
-        Known(r.id.clone(), version, build, is_russian)
+        Known(r.id.clone(), version, build, is_russian || speaks(r))
     })
     .collect()
 }
@@ -737,7 +740,6 @@ impl Plan {
 mod tests {
     use super::*;
     use crate::catalog::Russian;
-    use crate::contents::Registered;
     use crate::testing::{body, catalog, entry, sha};
 
     fn there(zips: &[(&str, &str)], c: &Catalog) -> Installed {
@@ -990,7 +992,8 @@ mod tests {
     fn own(name: &str, mods: &[&str]) -> Zip {
         let one = |s: &&str| {
             let (id, version) = s.split_once(' ').unwrap();
-            Registered { id: id.into(), version: version.into(), name: format!("The {id}") }
+            let name = format!("The {id}");
+            Registered { id: id.into(), version: version.into(), name, russian: false }
         };
         Zip { name: name.into(), sha: "?".into(), mods: mods.iter().map(one).collect(), packed: 0 }
     }
@@ -1010,6 +1013,18 @@ mod tests {
         let old = Installed::new(&[own("a.zip", &["hooks 20"])], &c);
         let plan = Plan::install(&["hooks"], &old, &c);
         assert_eq!(told(&plan, &c), told_of(&["hooks from 20", "lib"], &["a.zip 20"], &[]));
+    }
+
+    #[test]
+    fn someones_own_build_with_russian_inside() {
+        let mut zip = own("lib.zip", &["lib 1.6"]);
+        zip.mods[0].russian = true;
+        let mut c = shop();
+        let told = [true, false].map(|ru| {
+            c.speak(ru);
+            Installed::new(std::slice::from_ref(&zip), &c).is_in_russian("lib")
+        });
+        assert_eq!(told, [true, false]);
     }
 
     #[test]
@@ -1108,9 +1123,8 @@ mod tests {
         let russian = Some(Russian { by: vec![], machine: false });
         c.mods[0].others.push(Release { russian, ..old });
         c.speak(true);
-        let name = "big-russian.zip".to_string();
-        let registered = Registered { id: "big".into(), version: "1".into(), name: String::new() };
-        let big = Zip { sha: name.clone(), name, mods: vec![registered], packed: 0 };
+        let name = "big-russian.zip";
+        let big = Zip { sha: name.into(), ..own(name, &["big 1"]) };
         let art = Zip {
             name: "art_part.zip".into(),
             sha: sha(&body("art_part", "1.0")),
@@ -1145,6 +1159,7 @@ mod tests {
                 id: id.to_string(),
                 version: version.to_string(),
                 name: String::new(),
+                russian: false,
             };
             Zip { name: name.into(), sha: name.into(), mods: mods.iter().map(one).collect(), packed: 0 }
         };
@@ -1208,6 +1223,7 @@ mod tests {
                 id: id.to_string(),
                 version: "2".into(),
                 name: String::new(),
+                russian: false,
             };
             Zip { name: name.into(), sha: name.into(), mods: ids.iter().map(one).collect(), packed: 0 }
         };

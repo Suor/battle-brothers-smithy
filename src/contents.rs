@@ -10,6 +10,8 @@ pub struct Registered {
     /// "" when the code counts it.
     pub version: String,
     pub name: String,
+    /// Whether the zip has Rosetta's Russian for it.
+    pub russian: bool,
 }
 
 /// A script larger than this registers nothing.
@@ -30,15 +32,20 @@ pub fn read(path: &Path) -> Vec<Registered> {
     };
     let is_first = |n: &str| n.contains("mods_preload/");
     let first = texts(&is_first);
+    let russian = translated(&texts(&|n| n.ends_with("ru.nut")), &first);
+    let mark = |mut found: Vec<Registered>| {
+        found.iter_mut().for_each(|r| r.russian = russian.contains(&r.id));
+        found
+    };
     let found = registered(&first, &[]);
     if !first.iter().any(|t| REGISTER.iter().any(|r| t.contains(r)))
         || !found.is_empty() && found.iter().all(|r| !r.version.is_empty())
     {
-        return found;
+        return mark(found);
     }
     // A table named in the registration may be made in another script.
     let near = |n: &str| n.contains("config/") || n.contains("hooks") || slashes(n) <= 2;
-    registered(&first, &texts(&|n| !is_first(n) && near(n)))
+    mark(registered(&first, &texts(&|n| !is_first(n) && near(n))))
 }
 
 /// The time of the newest file inside, as DOS keeps it, 0 when it isn't a zip. The zip's own time
@@ -67,6 +74,14 @@ fn text(zip: &mut ZipArchive<File>, name: &str) -> Option<String> {
     Some(comments.replace_all(&String::from_utf8_lossy(&bytes), "").into_owned())
 }
 
+/// Ids of the mods these translate into Russian.
+fn translated(texts: &[String], first: &[String]) -> Vec<String> {
+    let of = Regex::new(r#"\bmod\s*=\s*\{\s*id\s*=\s*("?[\w.:]+"?)"#).unwrap();
+    let is_russian = Regex::new(r#"\blang\s*=\s*"ru""#).unwrap();
+    let texts = texts.iter().filter(|t| is_russian.is_match(t));
+    texts.filter_map(|t| value(&of.captures(t)?[1], t, first)).collect()
+}
+
 /// `others`: where the tables named may be, besides.
 fn registered(first: &[String], others: &[String]) -> Vec<Registered> {
     let call = Regex::new(r"(?:Hooks\.(?:register|__unverifiedRegister)|mods_registerMod)\s*\(");
@@ -87,7 +102,7 @@ fn registered(first: &[String], others: &[String]) -> Vec<Registered> {
             match found.iter_mut().find(|r| r.id == id) {
                 Some(r) if r.version.is_empty() => r.version = version,
                 Some(_) => {}
-                None => found.push(Registered { id, version, name }),
+                None => found.push(Registered { id, version, name, russian: false }),
             }
         }
     }
@@ -229,6 +244,17 @@ mod tests {
         let counted = r#"::Hooks.register("mod_a", getVersion(), "A")"#;
         assert_eq!(told(counted, &[]), expected("mod_a", "", "A"));
         assert_eq!(told(r#"::Hooks.register("vanilla", "1.5", "Game")"#, &[]), []);
+    }
+
+    #[test]
+    fn translated_by_rosetta() {
+        let of = |id: &str, lang: &str| {
+            let text = format!("local rosetta = {{\n mod = {{id = {id}, version = 1}}\n {lang}}}");
+            translated(&[text], &[r#"::A <- {ID = "mod_a", Version = "3.1"}"#.into()])
+        };
+        assert_eq!(of("::A.ID", r#"lang = "ru""#), ["mod_a"]);
+        assert_eq!(of(r#""mod_b""#, r#"lang = "ru""#), ["mod_b"]);
+        assert_eq!(of("::A.ID", r#"lang = "de""#), [""; 0]);
     }
 
     #[test]
